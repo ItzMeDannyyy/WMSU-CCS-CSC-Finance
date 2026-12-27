@@ -1,0 +1,195 @@
+import type {
+  ApiErrorDetail,
+  ApiErrorEnvelope,
+  AuthMeResponse,
+  ErrorCode,
+  HealthResponse,
+  LoginRequest,
+  LoginResponse,
+  LogoutResponse,
+} from "@csc/shared";
+
+export const TOKEN_STORAGE_KEY = "csc_officer_token";
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3001").replace(
+  /\/+$/,
+  ""
+);
+
+export function getApiBaseUrl(): string {
+  return API_BASE_URL;
+}
+
+export function getStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function clearStoredToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
+export class ApiClientError extends Error {
+  public readonly status: number;
+  public readonly code: ErrorCode | "NETWORK_ERROR";
+  public readonly details?: ApiErrorDetail[];
+
+  constructor(
+    status: number,
+    code: ErrorCode | "NETWORK_ERROR",
+    message: string,
+    details?: ApiErrorDetail[]
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+type UnauthorizedHandler = (code: ErrorCode, message: string) => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
+
+function isErrorEnvelope(payload: unknown): payload is ApiErrorEnvelope {
+  if (typeof payload !== "object" || payload === null) return false;
+  const err = (payload as { error?: unknown }).error;
+  if (typeof err !== "object" || err === null) return false;
+  return (
+    typeof (err as { code?: unknown }).code === "string" &&
+    typeof (err as { message?: unknown }).message === "string"
+  );
+}
+
+export interface ApiRequestOptions {
+  method?: "GET" | "POST" | "PATCH";
+  body?: unknown;
+  skipAuth?: boolean;
+  skipUnauthorizedRedirect?: boolean;
+  signal?: AbortSignal;
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const {
+    method = "GET",
+    body,
+    skipAuth = false,
+    skipUnauthorizedRedirect = false,
+    signal,
+  } = options;
+
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (!skipAuth) {
+    const token = getStoredToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiClientError(
+      0,
+      "NETWORK_ERROR",
+      "Cannot reach finance server. Check your connection and retry."
+    );
+  }
+
+  let jsonPayload: unknown = null;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    try {
+      jsonPayload = await response.json();
+    } catch {
+      jsonPayload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const code: ErrorCode = isErrorEnvelope(jsonPayload)
+      ? jsonPayload.error.code
+      : response.status === 401
+        ? "UNAUTHORIZED"
+        : "INTERNAL_ERROR";
+    const message = isErrorEnvelope(jsonPayload)
+      ? jsonPayload.error.message
+      : `Request failed with HTTP ${response.status}`;
+    const details = isErrorEnvelope(jsonPayload) ? jsonPayload.error.details : undefined;
+
+    if (response.status === 401 && !skipUnauthorizedRedirect) {
+      clearStoredToken();
+      if (unauthorizedHandler) {
+        unauthorizedHandler(code, message);
+      }
+    }
+
+    throw new ApiClientError(response.status, code, message, details);
+  }
+
+  return jsonPayload as T;
+}
+
+export function getHealthApi(signal?: AbortSignal): Promise<HealthResponse> {
+  return apiRequest<HealthResponse>("/api/health", {
+    skipAuth: true,
+    skipUnauthorizedRedirect: true,
+    signal,
+  });
+}
+
+export function loginApi(input: LoginRequest): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>("/api/auth/login", {
+    method: "POST",
+    body: input,
+    skipAuth: true,
+    skipUnauthorizedRedirect: true,
+  });
+}
+
+export function getMeApi(signal?: AbortSignal): Promise<AuthMeResponse> {
+  return apiRequest<AuthMeResponse>("/api/auth/me", {
+    skipUnauthorizedRedirect: true,
+    signal,
+  });
+}
+
+export function logoutApi(): Promise<LogoutResponse> {
+  return apiRequest<LogoutResponse>("/api/auth/logout", {
+    method: "POST",
+    skipUnauthorizedRedirect: true,
+  });
+}

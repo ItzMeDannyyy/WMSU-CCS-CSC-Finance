@@ -1,0 +1,123 @@
+import crypto from "node:crypto";
+import type {
+  AuthOfficer,
+  LoginRequest,
+  LoginResponse,
+  LogoutResponse,
+  OfficerRole,
+} from "@csc/shared";
+import bcrypt from "bcryptjs";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "../db/client.js";
+import { officerSessions, officers } from "../db/schema.js";
+import { env } from "../env.js";
+import { AppError } from "../middleware/errorHandler.js";
+
+const BCRYPT_COST = 12;
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), BCRYPT_COST);
+
+export function hashSessionToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
+function asOfficerRole(role: string): OfficerRole {
+  if (role === "FINANCE_ADMIN" || role === "COUNCIL_COLLECTOR") {
+    return role;
+  }
+  throw new AppError(500, "INTERNAL_ERROR", "Invalid officer role state");
+}
+
+export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> {
+  const [officer] = await db
+    .select({
+      id: officers.id,
+      username: officers.username,
+      fullName: officers.fullName,
+      passwordHash: officers.passwordHash,
+      role: officers.role,
+      isActive: officers.isActive,
+    })
+    .from(officers)
+    .where(eq(officers.username, input.username))
+    .limit(1);
+
+  const hashToCompare = officer ? officer.passwordHash : DUMMY_PASSWORD_HASH;
+  const passwordMatches = await bcrypt.compare(input.password, hashToCompare);
+
+  if (!officer || !passwordMatches || !officer.isActive) {
+    throw new AppError(401, "UNAUTHORIZED", "Invalid username or password");
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashSessionToken(rawToken);
+  const expiresAt = new Date(Date.now() + env.SESSION_TTL_HOURS * 60 * 60 * 1000);
+
+  await db.insert(officerSessions).values({
+    officerId: officer.id,
+    tokenHash,
+    expiresAt,
+  });
+
+  return {
+    token: rawToken,
+    officer: {
+      id: officer.id,
+      username: officer.username,
+      fullName: officer.fullName,
+      role: asOfficerRole(officer.role),
+    },
+  };
+}
+
+export interface AuthenticatedSession {
+  sessionId: string;
+  officer: AuthOfficer;
+}
+
+export async function authenticateBearerToken(rawToken: string): Promise<AuthenticatedSession> {
+  const tokenHash = hashSessionToken(rawToken);
+
+  const [row] = await db
+    .select({
+      sessionId: officerSessions.id,
+      expiresAt: officerSessions.expiresAt,
+      revokedAt: officerSessions.revokedAt,
+      officerId: officers.id,
+      username: officers.username,
+      fullName: officers.fullName,
+      role: officers.role,
+      isActive: officers.isActive,
+    })
+    .from(officerSessions)
+    .innerJoin(officers, eq(officerSessions.officerId, officers.id))
+    .where(eq(officerSessions.tokenHash, tokenHash))
+    .limit(1);
+
+  if (!row || row.revokedAt !== null || row.expiresAt.getTime() <= Date.now()) {
+    throw new AppError(401, "UNAUTHORIZED", "Session is invalid or expired");
+  }
+
+  if (!row.isActive) {
+    throw new AppError(401, "ACCOUNT_DEACTIVATED", "Officer account has been deactivated");
+  }
+
+  return {
+    sessionId: row.sessionId,
+    officer: {
+      id: row.officerId,
+      username: row.username,
+      fullName: row.fullName,
+      role: asOfficerRole(row.role),
+      isActive: row.isActive,
+    },
+  };
+}
+
+export async function logoutSession(sessionId: string): Promise<LogoutResponse> {
+  await db
+    .update(officerSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(officerSessions.id, sessionId), isNull(officerSessions.revokedAt)));
+
+  return { ok: true };
+}

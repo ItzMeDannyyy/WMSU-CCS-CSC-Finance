@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:verify": "tsx src/db/verify-schema.ts"
+    "db:verify": "tsx src/db/verify-schema.ts",
+    "seed:admin": "tsx src/db/seed-admin.ts"
   },
   "dependencies": {
     "@csc/shared": "workspace:*",
