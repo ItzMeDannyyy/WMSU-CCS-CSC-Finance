@@ -24,3 +24,22 @@ export function formatPhp(centavos: number): string {
   assertSafeIntegerCentavos(centavos);
   return PHP_FORMATTER.format(centavos / 100);
 }
+
+const PESO_INPUT_PATTERN = /^(\d+)(?:\.(\d{1,2}))?$/;
+
+export function parsePesosToCentavos(raw: string): number | null {
+  const trimmed = raw.trim();
+  const match = PESO_INPUT_PATTERN.exec(trimmed);
+  if (!match) return null;
+
+  const pesosPart = match[1] ?? "0";
+  const centavosPart = (match[2] ?? "").padEnd(2, "0");
+  const pesos = Number(pesosPart);
+  const centavos = Number(centavosPart);
+  const total = pesos * 100 + centavos;
+
+  if (!Number.isSafeInteger(total) || total <= 0) {
+    return null;
+  }
+  return total;
+}

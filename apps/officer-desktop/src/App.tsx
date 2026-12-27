@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { RequireAdmin, RequireAuth } from "./components/AuthGuard";
 import { AuthProvider } from "./hooks/useOfficerAuth";
+import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OfficersPage } from "./pages/OfficersPage";
 import { SlicePlaceholderPage } from "./pages/SlicePlaceholderPage";
@@ -62,11 +63,7 @@ export function App() {
               <RequireAuth>
                 <RequireAdmin>
                   <AppShell>
-                    <SlicePlaceholderPage
-                      title="Fee Categories"
-                      description="Configure independent fixed-amount college and council fee categories."
-                      sliceLabel="Slice 3"
-                    />
+                    <FeesPage />
                   </AppShell>
                 </RequireAdmin>
               </RequireAuth>

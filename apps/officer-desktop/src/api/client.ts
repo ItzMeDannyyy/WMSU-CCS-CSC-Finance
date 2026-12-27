@@ -2,14 +2,18 @@ import type {
   ApiErrorDetail,
   ApiErrorEnvelope,
   AuthMeResponse,
+  CreateFeeRequest,
   CreateOfficerRequest,
   ErrorCode,
+  FeeResponse,
   HealthResponse,
+  ListFeesResponse,
   ListOfficersResponse,
   LoginRequest,
   LoginResponse,
   LogoutResponse,
   OfficerResponse,
+  UpdateFeeRequest,
   UpdateOfficerRequest,
 } from "@csc/shared";
 
@@ -214,6 +218,33 @@ export function updateOfficerApi(
   input: UpdateOfficerRequest
 ): Promise<OfficerResponse> {
   return apiRequest<OfficerResponse>(`/api/officers/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function listFeesApi(
+  options: { academicPeriod?: string; includeInactive?: boolean } = {},
+  signal?: AbortSignal
+): Promise<ListFeesResponse> {
+  const params = new URLSearchParams();
+  if (options.academicPeriod) params.set("academicPeriod", options.academicPeriod);
+  if (options.includeInactive !== undefined) {
+    params.set("includeInactive", String(options.includeInactive));
+  }
+  const qs = params.toString();
+  return apiRequest<ListFeesResponse>(`/api/fees${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function createFeeApi(input: CreateFeeRequest): Promise<FeeResponse> {
+  return apiRequest<FeeResponse>("/api/fees", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateFeeApi(id: string, input: UpdateFeeRequest): Promise<FeeResponse> {
+  return apiRequest<FeeResponse>(`/api/fees/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: input,
   });
