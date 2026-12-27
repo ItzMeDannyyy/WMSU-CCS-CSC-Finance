@@ -161,7 +161,6 @@ try {
   $pay1 = Invoke-CurlJson -Method "POST" -Path "/api/payments" -Token $colToken -JsonBody (@{ studentId = $s1Id; feeCategoryIds = @($fee1Id, $fee2Id) } | ConvertTo-Json -Compress)
   Assert-Check "POST /api/payments multi-fee -> 201 total 25000" ($pay1.Status -eq 201 -and $pay1.Json.totalCentavos -eq 25000) $pay1.Body
   $fee1PayId = ($pay1.Json.payments | Where-Object { $_.feeCategoryId -eq $fee1Id }).id
-  $fee2PayId = ($pay1.Json.payments | Where-Object { $_.feeCategoryId -eq $fee2Id }).id
 
   $dupPay = Invoke-CurlJson -Method "POST" -Path "/api/payments" -Token $colToken -JsonBody (@{ studentId = $s1Id; feeCategoryIds = @($fee1Id) } | ConvertTo-Json -Compress)
   Assert-Check "POST /api/payments duplicate -> 409 DUPLICATE_PAYMENT" ($dupPay.Status -eq 409 -and $dupPay.Json.error.code -eq "DUPLICATE_PAYMENT") $dupPay.Body

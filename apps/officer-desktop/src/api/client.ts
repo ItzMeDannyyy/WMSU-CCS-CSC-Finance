@@ -12,7 +12,6 @@ import type {
   CreateStudentRequest,
   ErrorCode,
   FeeResponse,
-  HealthResponse,
   ImportStudentsRequest,
   ImportStudentsResponse,
   ListFeesResponse,
@@ -37,10 +36,6 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:300
   /\/+$/,
   ""
 );
-
-export function getApiBaseUrl(): string {
-  return API_BASE_URL;
-}
 
 export function getStoredToken(): string | null {
   try {
@@ -183,14 +178,6 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   return jsonPayload as T;
-}
-
-export function getHealthApi(signal?: AbortSignal): Promise<HealthResponse> {
-  return apiRequest<HealthResponse>("/api/health", {
-    skipAuth: true,
-    skipUnauthorizedRedirect: true,
-    signal,
-  });
 }
 
 export function loginApi(input: LoginRequest): Promise<LoginResponse> {

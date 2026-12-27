@@ -15,6 +15,7 @@ build/
 *.log
 cookies-*.txt
 payload*.json
+.tmp-verify-api/
 
 # Rust / Tauri build artifacts
 apps/officer-desktop/src-tauri/target/

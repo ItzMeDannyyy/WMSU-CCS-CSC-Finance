@@ -1,8 +1,8 @@
 # Technical Specification: WMSU-CCS CSC Finance & Fee Audit System
 
 > **Source of Truth:** Derived from `REQUIREMENTS.md`  
-> **Phase:** Phase 2 — Product Discovery & Technical Blueprint  
-> **Status:** Audited & Patched (Phase 3 Complete — Ready for Phase 4 Slice 0)
+> **Phase:** Phase 5 — Final MVP Cleanup & Verification  
+> **Status:** MVP Complete & Synchronized (Phase 5 Verified)
 
 ---
 
@@ -277,9 +277,9 @@ Standard error codes: `VALIDATION_ERROR` (`400`), `UNAUTHORIZED` (`401`), `ACCOU
 | `POST` | `/api/payments/:id/void` | `FINANCE_ADMIN` only | `{ reason: string(5..500) }` (atomic conditional `UPDATE payments SET ... WHERE id = $1 AND status = 'PAID' RETURNING *` inside transaction; 0 rows -> `404 NOT_FOUND` or `409 CONFLICT` if already voided) | `200` `{ payment }` | `400`, `401`, `403`, `404`, `409` |
 | `GET` | `/api/audit/summary` | Officer (`COLLECTOR` or `ADMIN`) | Query: `?academicPeriod=&from=YYYY-MM-DD&to=YYYY-MM-DD&feeCategoryId=&officerId=` (`from`/`to` interpreted in `Asia/Manila` `UTC+8`, converted to inclusive `[00:00:00.000+08:00, 23:59:59.999+08:00]` UTC bounds against `payments.paid_at`) | `200` `{ categories: [{ feeCategoryId, name, academicPeriod, isActive, amountCentavos, paidCount, unpaidCount, collectedCentavos, voidedCount, voidedCentavos }], officers: [{ officerId, fullName, role, paidCount, collectedCentavos, voidedCount, voidedCentavos }], totals: { collectedCentavos, voidedCentavos, paidCount, voidedCount } }` (includes inactive categories with `>= 1` payment; `unpaidCount = max(0, totalStudents - paidCount)`) | `400`, `401` |
 | `GET` | `/api/audit/logs` | Officer (`COLLECTOR` or `ADMIN`) | Query: `?eventType=&limit=50(1..200)&offset=0(>=0)` (`eventType` strict enum of the 9 audit event types in Sec 4.2) | `200` `{ logs: [...], total }` | `400`, `401` |
-| `GET` | `/api/slips/student/:id` | Officer (`COLLECTOR` or `ADMIN`; `:id` is `students.id` UUID) | Query: `?academicPeriod=&batchId=` (optional `batchId` validated as UUID) | `200` `{ slip: { generatedAtUtc, student, items: [...], totalCentavos } }` (`404 NOT_FOUND` only if student UUID does not exist; `200` with `{ items: [], totalCentavos: 0 }` when zero active paid fees; includes already-`PAID` inactive fees) | `400`, `401`, `404` |
+| `GET` | `/api/slips/student/:id` | Officer (`COLLECTOR` or `ADMIN`; `:id` is `students.id` UUID) | Query: `?academicPeriod=&batchId=` (optional `batchId` validated as UUID) | `200` `{ slip: { generatedAtUtc, student, filters: { academicPeriod, batchId }, items: [...], totalCentavos } }` (`404 NOT_FOUND` only if student UUID does not exist; `200` with `{ items: [], totalCentavos: 0 }` when zero active paid fees; includes already-`PAID` inactive fees) | `400`, `401`, `404` |
 | `GET` | `/api/slips/audit-summary` | `FINANCE_ADMIN` only | Query: `?academicPeriod=&from=YYYY-MM-DD&to=YYYY-MM-DD&feeCategoryId=&officerId=` (same `Asia/Manila` bounds as `GET /api/audit/summary`) | `200` `{ slip: { reportNumber, generatedAtUtc, generatedBy, filters, categories: [...], officers: [...], totals, signatories } }` (same `categories[]` & `officers[]` schemas as `GET /api/audit/summary`) | `400`, `401`, `403` |
-| `POST` | `/api/portal/lookup` | Public (rate-limited, `skipSuccessfulRequests: true`; strict self-isolation `student_id + school_email`) | `{ studentId, schoolEmail, academicPeriod? }` (normalizes `studentId` trim+uppercase, `schoolEmail` trim+lowercase) | `200` `{ student: { studentId, fullName, schoolEmail }, academicPeriods, fees: [...], totalPaidCentavos }` (includes active fees + student's already-`PAID` inactive fees; strictly excludes `students.id` UUID, `VOIDED` rows, and `void_reason`) | `400`, `401`, `429` |
+| `POST` | `/api/portal/lookup` | Public (rate-limited, `skipSuccessfulRequests: true`; strict self-isolation `student_id + school_email`) | `{ studentId, schoolEmail, academicPeriod? }` (normalizes `studentId` trim+uppercase, `schoolEmail` trim+lowercase) | `200` `{ student: { studentId, fullName, schoolEmail }, academicPeriods, fees: [...], totalPaidCentavos, generatedAtUtc }` (includes active fees + student's already-`PAID` inactive fees; strictly excludes `students.id` UUID, `VOIDED` rows, and `void_reason`) | `400`, `401`, `429` |
 
 ---
 
@@ -315,8 +315,10 @@ WMSU-CCS-CSC-Finance/
 │   │       ├── env.ts                  # Zod-validated environment loader
 │   │       ├── db/
 │   │       │   ├── client.ts
+│   │       │   ├── migrate.ts
 │   │       │   ├── schema.ts
 │   │       │   ├── seed-admin.ts       # Idempotent initial Finance Admin seed
+│   │       │   ├── verify-schema.ts
 │   │       │   └── migrations/
 │   │       ├── middleware/
 │   │       │   ├── requireAuth.ts      # requireOfficer + requireAdmin
