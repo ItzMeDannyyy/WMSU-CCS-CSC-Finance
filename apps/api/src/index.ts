@@ -6,6 +6,7 @@ import { authRouter } from "./routes/auth.routes.js";
 import { feeRouter } from "./routes/fee.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { officerRouter } from "./routes/officer.routes.js";
+import { paymentRouter } from "./routes/payment.routes.js";
 import { studentRouter } from "./routes/student.routes.js";
 
 const app = express();
@@ -41,6 +42,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/officers", officerRouter);
 app.use("/api/fees", feeRouter);
 app.use("/api/students", studentRouter);
+app.use("/api/payments", paymentRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

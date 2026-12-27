@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { RequireAdmin, RequireAuth } from "./components/AuthGuard";
 import { AuthProvider } from "./hooks/useOfficerAuth";
+import { CollectPage } from "./pages/CollectPage";
 import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OfficersPage } from "./pages/OfficersPage";
@@ -19,10 +20,20 @@ export function App() {
             element={
               <RequireAuth>
                 <AppShell>
+                  <CollectPage />
+                </AppShell>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/slips/student/:id"
+            element={
+              <RequireAuth>
+                <AppShell>
                   <SlicePlaceholderPage
-                    title="Collection Workspace"
-                    description="Search students and mark individual fee categories as paid."
-                    sliceLabel="Slice 5"
+                    title="Student Payment Slip"
+                    description="System-formatted printable payment slip with control numbers and officer attribution."
+                    sliceLabel="Slice 7"
                   />
                 </AppShell>
               </RequireAuth>

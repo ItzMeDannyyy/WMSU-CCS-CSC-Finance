@@ -4,6 +4,8 @@ import type {
   AuthMeResponse,
   CreateFeeRequest,
   CreateOfficerRequest,
+  CreatePaymentsRequest,
+  CreatePaymentsResponse,
   CreateStudentRequest,
   ErrorCode,
   FeeResponse,
@@ -21,6 +23,8 @@ import type {
   UpdateFeeRequest,
   UpdateOfficerRequest,
   UpdateStudentRequest,
+  VoidPaymentRequest,
+  VoidPaymentResponse,
 } from "@csc/shared";
 
 export const TOKEN_STORAGE_KEY = "csc_officer_token";
@@ -290,6 +294,23 @@ export function importStudentsCsvApi(
   input: ImportStudentsRequest
 ): Promise<ImportStudentsResponse> {
   return apiRequest<ImportStudentsResponse>("/api/students/import", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function recordPaymentsApi(input: CreatePaymentsRequest): Promise<CreatePaymentsResponse> {
+  return apiRequest<CreatePaymentsResponse>("/api/payments", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function voidPaymentApi(
+  paymentId: string,
+  input: VoidPaymentRequest
+): Promise<VoidPaymentResponse> {
+  return apiRequest<VoidPaymentResponse>(`/api/payments/${encodeURIComponent(paymentId)}/void`, {
     method: "POST",
     body: input,
   });
