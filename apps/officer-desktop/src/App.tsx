@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { RequireAdmin, RequireAuth } from "./components/AuthGuard";
 import { AuthProvider } from "./hooks/useOfficerAuth";
+import { AuditPage } from "./pages/AuditPage";
 import { CollectPage } from "./pages/CollectPage";
 import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -44,12 +45,24 @@ export function App() {
             element={
               <RequireAuth>
                 <AppShell>
-                  <SlicePlaceholderPage
-                    title="Audit Ledger & Logs"
-                    description="Automatic exact-centavo totals per fee category, officer, and chronological events."
-                    sliceLabel="Slice 6"
-                  />
+                  <AuditPage />
                 </AppShell>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/slips/audit-summary"
+            element={
+              <RequireAuth>
+                <RequireAdmin>
+                  <AppShell>
+                    <SlicePlaceholderPage
+                      title="Audited Collection Summary Slip"
+                      description="Official printable audited summary report with signatories."
+                      sliceLabel="Slice 7"
+                    />
+                  </AppShell>
+                </RequireAdmin>
               </RequireAuth>
             }
           />

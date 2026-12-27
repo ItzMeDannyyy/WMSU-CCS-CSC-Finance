@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import { env } from "./env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { auditRouter } from "./routes/audit.routes.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { feeRouter } from "./routes/fee.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
@@ -43,6 +44,7 @@ app.use("/api/officers", officerRouter);
 app.use("/api/fees", feeRouter);
 app.use("/api/students", studentRouter);
 app.use("/api/payments", paymentRouter);
+app.use("/api/audit", auditRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

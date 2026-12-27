@@ -1,6 +1,8 @@
 import type {
   ApiErrorDetail,
   ApiErrorEnvelope,
+  AuditLogsResponse,
+  AuditSummaryResponse,
   AuthMeResponse,
   CreateFeeRequest,
   CreateOfficerRequest,
@@ -314,4 +316,36 @@ export function voidPaymentApi(
     method: "POST",
     body: input,
   });
+}
+
+export function getAuditSummaryApi(
+  options: {
+    academicPeriod?: string;
+    from?: string;
+    to?: string;
+    feeCategoryId?: string;
+    officerId?: string;
+  } = {},
+  signal?: AbortSignal
+): Promise<AuditSummaryResponse> {
+  const params = new URLSearchParams();
+  if (options.academicPeriod) params.set("academicPeriod", options.academicPeriod);
+  if (options.from) params.set("from", options.from);
+  if (options.to) params.set("to", options.to);
+  if (options.feeCategoryId) params.set("feeCategoryId", options.feeCategoryId);
+  if (options.officerId) params.set("officerId", options.officerId);
+  const qs = params.toString();
+  return apiRequest<AuditSummaryResponse>(`/api/audit/summary${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function getAuditLogsApi(
+  options: { eventType?: string; limit?: number; offset?: number } = {},
+  signal?: AbortSignal
+): Promise<AuditLogsResponse> {
+  const params = new URLSearchParams();
+  if (options.eventType) params.set("eventType", options.eventType);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+  const qs = params.toString();
+  return apiRequest<AuditLogsResponse>(`/api/audit/logs${qs ? `?${qs}` : ""}`, { signal });
 }

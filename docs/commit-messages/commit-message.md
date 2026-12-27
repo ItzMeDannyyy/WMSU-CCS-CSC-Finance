@@ -1,16 +1,15 @@
-feat: slice 5 atomic fee collection and payment voiding
+feat: slice 6 automatic audit and reconciliation ledger
 
 ### Added
-- [Shared] `packages/shared/src/schemas/payment.schema.ts` (`createPaymentsSchema` rejecting duplicate `feeCategoryIds`, `voidPaymentSchema`, `PaymentRecord`, DTO types)
-- [API] `payment.service.ts` and `payment.routes.ts` (`POST /api/payments` for active officers, `POST /api/payments/:id/void` restricted to `FINANCE_ADMIN`, zero `DELETE` routes)
-- [API] Single-transaction atomic batch checkout with `Asia/Manila`-year sequential control numbers (`payment_control_seq`), frozen fee snapshots (`BC-02`), inactive fee rejection (`400`), PG `23505` -> `409 DUPLICATE_PAYMENT`, atomic conditional `UPDATE ... WHERE status = 'PAID'` voiding, and `PAYMENT_RECORDED` / `PAYMENT_VOIDED` audit logs
-- [Desktop] `CollectPage.tsx` (all 5 UI states, search + period filter), `StudentFeeChecklist.tsx` (keyboard-navigable `Tab`/`Space`/`Enter`, per-fee `PAID`/`UNPAID` itemization, `isPending` lock, Admin-only Void trigger, Print/Save Slip link), and `VoidPaymentModal.tsx` (`Escape` dismiss, mandatory reason, Lucide icons only)
+- [Shared] `packages/shared/src/schemas/audit.schema.ts` (`auditSummaryQuerySchema`, `auditLogsQuerySchema` with strict 9-event enum & pagination bounds, `AuditCategorySummary`, `AuditOfficerSummary`, `AuditTotals`, `AuditSummaryResponse`, `AuditLogsResponse`)
+- [API] `audit.service.ts` (reusable `getAuditSummary` and `getAuditLogs` with `Asia/Manila` `UTC+8` inclusive date bounds, exact SQL `bigint` centavo sums, `unpaidCount`, inactive fee retention when payments exist) and `audit.routes.ts` (`GET /api/audit/summary`, `GET /api/audit/logs`)
+- [Desktop] `CategorySummaryCards.tsx`, `AuditLogTable.tsx` (event-type filter, pagination, structured summaries), and `AuditPage.tsx` (all 5 UI states, Collector-safe officer filter sourced strictly from `GET /api/audit/summary` `officers[]` without calling `/api/officers`, Admin-only link to `/slips/audit-summary`, Lucide icons only)
 
 ### Changed
-- [API] Mounted `/api/payments` in `apps/api/src/index.ts`
-- [Desktop] Added `recordPaymentsApi` and `voidPaymentApi` to `apps/officer-desktop/src/api/client.ts`; wired `/collect` to `<CollectPage />` and added `/slips/student/:id` placeholder for Slice 7 in `App.tsx`
+- [API] Mounted `/api/audit` in `apps/api/src/index.ts`
+- [Desktop] Added `getAuditSummaryApi` and `getAuditLogsApi` to `apps/officer-desktop/src/api/client.ts`; wired `/audit` to `<AuditPage />` and added Admin-guarded `/slips/audit-summary` placeholder for Slice 7 in `App.tsx`
 
 ### Testing & Verification
-- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 55 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
-- [API] Real `curl.exe` verification passed 14/14 cases (`POST` 201 with `CSC-2026-000001`, duplicate `409 DUPLICATE_PAYMENT`, inactive fee `400`, duplicate UUIDs `400`, unknown student `404`, mixed batch atomic rollback `409`, `BC-02` frozen snapshot `15000` after fee price edit to `25000`, collector void `403`, short reason `400`, bad UUID `400`, missing payment `404`, admin void `200`, double-void `409`, re-pay after void `201` with `CSC-2026-000002` and `25000`); ephemeral test rows cleaned up
-- [UI] Verified Officer Desktop `/collect` served HTTP `200` on locked port `1420`
+- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 61 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
+- [API] Real `curl.exe` verification passed 8/8 cases (summary unauth `401`, `from > to` `400`, exact centavo reconciliation with `unpaidCount` + `voidedCount` + inactive fee retention `200`, single-day `Asia/Manila` PHT early-morning capture `10000`, logs unauth `401`, invalid `eventType` `400`, `limit=500` `400`, newest-first logs `200`); ephemeral test rows cleaned up
+- [UI] Confirmed zero references to `/api/officers` in `AuditPage.tsx`; verified Officer Desktop `/audit` served HTTP `200` on locked port `1420`
