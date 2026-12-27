@@ -4,17 +4,23 @@ import type {
   AuthMeResponse,
   CreateFeeRequest,
   CreateOfficerRequest,
+  CreateStudentRequest,
   ErrorCode,
   FeeResponse,
   HealthResponse,
+  ImportStudentsRequest,
+  ImportStudentsResponse,
   ListFeesResponse,
   ListOfficersResponse,
+  ListStudentsResponse,
   LoginRequest,
   LoginResponse,
   LogoutResponse,
   OfficerResponse,
+  StudentResponse,
   UpdateFeeRequest,
   UpdateOfficerRequest,
+  UpdateStudentRequest,
 } from "@csc/shared";
 
 export const TOKEN_STORAGE_KEY = "csc_officer_token";
@@ -246,6 +252,45 @@ export function createFeeApi(input: CreateFeeRequest): Promise<FeeResponse> {
 export function updateFeeApi(id: string, input: UpdateFeeRequest): Promise<FeeResponse> {
   return apiRequest<FeeResponse>(`/api/fees/${encodeURIComponent(id)}`, {
     method: "PATCH",
+    body: input,
+  });
+}
+
+export function listStudentsApi(
+  options: { q?: string; academicPeriod?: string; limit?: number; offset?: number } = {},
+  signal?: AbortSignal
+): Promise<ListStudentsResponse> {
+  const params = new URLSearchParams();
+  if (options.q) params.set("q", options.q);
+  if (options.academicPeriod) params.set("academicPeriod", options.academicPeriod);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+  const qs = params.toString();
+  return apiRequest<ListStudentsResponse>(`/api/students${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function createStudentApi(input: CreateStudentRequest): Promise<StudentResponse> {
+  return apiRequest<StudentResponse>("/api/students", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateStudentApi(
+  id: string,
+  input: UpdateStudentRequest
+): Promise<StudentResponse> {
+  return apiRequest<StudentResponse>(`/api/students/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function importStudentsCsvApi(
+  input: ImportStudentsRequest
+): Promise<ImportStudentsResponse> {
+  return apiRequest<ImportStudentsResponse>("/api/students/import", {
+    method: "POST",
     body: input,
   });
 }

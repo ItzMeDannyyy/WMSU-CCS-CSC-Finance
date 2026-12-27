@@ -6,6 +6,7 @@ import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OfficersPage } from "./pages/OfficersPage";
 import { SlicePlaceholderPage } from "./pages/SlicePlaceholderPage";
+import { StudentsPage } from "./pages/StudentsPage";
 
 export function App() {
   return (
@@ -47,11 +48,7 @@ export function App() {
               <RequireAuth>
                 <RequireAdmin>
                   <AppShell>
-                    <SlicePlaceholderPage
-                      title="Student Roster & Import"
-                      description="Import college CSV rosters and maintain individual student records."
-                      sliceLabel="Slice 4"
-                    />
+                    <StudentsPage />
                   </AppShell>
                 </RequireAdmin>
               </RequireAuth>

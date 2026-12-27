@@ -1,15 +1,16 @@
-feat: slice 3 individual fee category management
+feat: slice 4 student roster import and search
 
 ### Added
-- [Shared] `parsePesosToCentavos` exact integer-string parser in `packages/shared/src/money.ts` and `packages/shared/src/schemas/fee.schema.ts` (`createFeeSchema`, `updateFeeSchema`, `listFeesQuerySchema`, DTO types) finalized before Slice 3B & UI
-- [API] `fee.service.ts` and `fee.routes.ts` (`GET /api/fees` for any active officer; `POST /api/fees` and `PATCH /api/fees/:id` restricted to `FINANCE_ADMIN`) with case/whitespace-insensitive duplicate checks, transactional `FOR UPDATE` edits, non-empty `PATCH` validation, and `FEE_CREATED` / `FEE_UPDATED` audit logging
-- [Desktop] `pages/FeesPage.tsx` (all 5 UI states, academic period filter, inactive toggle, PHP formatting, per-row `isPending` lock) and `components/FeeFormModal.tsx` (Create & Edit with `BC-02` snapshot notice, `Escape` dismissal, inline field errors, Lucide icons only)
+- [Shared] `packages/shared/src/schemas/student.schema.ts` (`createStudentSchema`, `updateStudentSchema`, `importStudentsSchema`, `listStudentsQuerySchema` with pagination bounds, `StudentFeeStatusItem`, DTO types)
+- [API] `student.service.ts` with RFC 4180 CSV parser (UTF-8 BOM stripping, CRLF, quoted commas), isolated per-row validation (intra-CSV duplicates and `school_email` collisions reported in `errors[]`), `skip` vs `update` duplicate policies, SQL `LIKE` wildcard escaping (`%`, `_`, `\`), and batched zero-N+1 `fees[]` projection (active fees + already-`PAID` inactive fees)
+- [API] `student.routes.ts` (`POST /api/students/import`, `GET /api/students`, `POST /api/students`, `PATCH /api/students/:id`) with `ROSTER_IMPORTED`, `STUDENT_CREATED`, and `STUDENT_UPDATED` audit logging
+- [Desktop] Reusable `StudentSearchBar.tsx`, `CsvImportPanel.tsx` (file retained on retry, `isPending` lock, summary badges, row-level error table), `StudentFormModal.tsx` (`Escape` dismiss, inline field errors), and `StudentsPage.tsx` (all 5 UI states, paginated table, Lucide icons only)
 
 ### Changed
-- [API] Mounted `/api/fees` in `apps/api/src/index.ts`
-- [Desktop] Added `listFeesApi`, `createFeeApi`, and `updateFeeApi` to `apps/officer-desktop/src/api/client.ts`; wired `/fees` to `<FeesPage />` in `App.tsx`
+- [API] Mounted scoped `express.json({ limit: "6mb" })` strictly on `POST /api/students/import` (keeping `256kb` default elsewhere) and mounted `/api/students` in `apps/api/src/index.ts`
+- [Desktop] Added student API helpers to `apps/officer-desktop/src/api/client.ts`; wired `/students` to `<StudentsPage />` in `App.tsx`
 
 ### Testing & Verification
-- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 42 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
-- [API] Real `curl.exe` verification passed 16/16 cases across Slice 3A & 3B (unauth `401`, admin create `201`, zero/negative amount `400`, case/whitespace duplicate `409`, collector create/patch `403`, collector list `200`, invalid `includeInactive` `400`, malformed UUID `400`, missing ID `404`, empty `{}` `400`, admin patch `200`, inactive visibility filter) and verified `FEE_CREATED` + `FEE_UPDATED` audit logs
-- [UI] Verified Officer Desktop `/fees` served HTTP `200` on locked port `1420`
+- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 49 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
+- [API] Real `curl.exe` verification passed 19/19 cases (`POST` 201/400/409/403, `POST /import` BOM+CRLF+quoted+malformed+intra-dup+email-collision `200`, `skip`/`update` policies, `>6MB` `413 PAYLOAD_TOO_LARGE`, collector `403`, `GET` unauth `401`, invalid `limit=-1` `400`, `?q=dela` explicit `fees[]`, `?q=%_` wildcard escape `0` matches, `PATCH` 200/400/404/409/403); ephemeral test data cleaned up
+- [UI] Verified Officer Desktop `/students` served HTTP `200` on locked port `1420`

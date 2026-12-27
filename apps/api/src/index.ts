@@ -6,6 +6,7 @@ import { authRouter } from "./routes/auth.routes.js";
 import { feeRouter } from "./routes/fee.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { officerRouter } from "./routes/officer.routes.js";
+import { studentRouter } from "./routes/student.routes.js";
 
 const app = express();
 
@@ -25,12 +26,21 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "256kb" }));
+const defaultJsonParser = express.json({ limit: "256kb" });
+app.use("/api/students/import", express.json({ limit: "6mb" }));
+app.use((req, res, next) => {
+  if (req.path === "/api/students/import") {
+    next();
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
 
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/officers", officerRouter);
 app.use("/api/fees", feeRouter);
+app.use("/api/students", studentRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
