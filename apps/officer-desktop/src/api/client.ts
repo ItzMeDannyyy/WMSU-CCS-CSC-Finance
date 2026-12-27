@@ -2,11 +2,15 @@ import type {
   ApiErrorDetail,
   ApiErrorEnvelope,
   AuthMeResponse,
+  CreateOfficerRequest,
   ErrorCode,
   HealthResponse,
+  ListOfficersResponse,
   LoginRequest,
   LoginResponse,
   LogoutResponse,
+  OfficerResponse,
+  UpdateOfficerRequest,
 } from "@csc/shared";
 
 export const TOKEN_STORAGE_KEY = "csc_officer_token";
@@ -191,5 +195,26 @@ export function logoutApi(): Promise<LogoutResponse> {
   return apiRequest<LogoutResponse>("/api/auth/logout", {
     method: "POST",
     skipUnauthorizedRedirect: true,
+  });
+}
+
+export function listOfficersApi(signal?: AbortSignal): Promise<ListOfficersResponse> {
+  return apiRequest<ListOfficersResponse>("/api/officers", { signal });
+}
+
+export function createOfficerApi(input: CreateOfficerRequest): Promise<OfficerResponse> {
+  return apiRequest<OfficerResponse>("/api/officers", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateOfficerApi(
+  id: string,
+  input: UpdateOfficerRequest
+): Promise<OfficerResponse> {
+  return apiRequest<OfficerResponse>(`/api/officers/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
   });
 }

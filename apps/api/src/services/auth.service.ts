@@ -93,12 +93,16 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
     .where(eq(officerSessions.tokenHash, tokenHash))
     .limit(1);
 
-  if (!row || row.revokedAt !== null || row.expiresAt.getTime() <= Date.now()) {
+  if (!row || row.expiresAt.getTime() <= Date.now()) {
     throw new AppError(401, "UNAUTHORIZED", "Session is invalid or expired");
   }
 
   if (!row.isActive) {
     throw new AppError(401, "ACCOUNT_DEACTIVATED", "Officer account has been deactivated");
+  }
+
+  if (row.revokedAt !== null) {
+    throw new AppError(401, "UNAUTHORIZED", "Session is invalid or expired");
   }
 
   return {

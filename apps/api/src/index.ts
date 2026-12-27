@@ -4,6 +4,7 @@ import { env } from "./env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
+import { officerRouter } from "./routes/officer.routes.js";
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use(express.json({ limit: "256kb" }));
 
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/officers", officerRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

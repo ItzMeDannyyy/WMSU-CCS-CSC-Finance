@@ -3,6 +3,7 @@ import { AppShell } from "./components/AppShell";
 import { RequireAdmin, RequireAuth } from "./components/AuthGuard";
 import { AuthProvider } from "./hooks/useOfficerAuth";
 import { LoginPage } from "./pages/LoginPage";
+import { OfficersPage } from "./pages/OfficersPage";
 import { SlicePlaceholderPage } from "./pages/SlicePlaceholderPage";
 
 export function App() {
@@ -77,11 +78,7 @@ export function App() {
               <RequireAuth>
                 <RequireAdmin>
                   <AppShell>
-                    <SlicePlaceholderPage
-                      title="Officer Management"
-                      description="Create Council Collector or Finance Admin accounts and deactivate officers."
-                      sliceLabel="Slice 2"
-                    />
+                    <OfficersPage />
                   </AppShell>
                 </RequireAdmin>
               </RequireAuth>
