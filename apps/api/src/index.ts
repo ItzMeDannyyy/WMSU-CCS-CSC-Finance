@@ -8,6 +8,7 @@ import { feeRouter } from "./routes/fee.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { officerRouter } from "./routes/officer.routes.js";
 import { paymentRouter } from "./routes/payment.routes.js";
+import { portalRouter } from "./routes/portal.routes.js";
 import { slipRouter } from "./routes/slip.routes.js";
 import { studentRouter } from "./routes/student.routes.js";
 
@@ -47,6 +48,7 @@ app.use("/api/students", studentRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api/audit", auditRouter);
 app.use("/api/slips", slipRouter);
+app.use("/api/portal", portalRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

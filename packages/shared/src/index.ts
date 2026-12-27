@@ -9,3 +9,4 @@ export * from "./schemas/student.schema.js";
 export * from "./schemas/payment.schema.js";
 export * from "./schemas/audit.schema.js";
 export * from "./schemas/slip.schema.js";
+export * from "./schemas/portal.schema.js";
