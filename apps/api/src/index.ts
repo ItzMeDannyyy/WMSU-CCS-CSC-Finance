@@ -1,0 +1,34 @@
+import cors from "cors";
+import express from "express";
+import { env } from "./env.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { healthRouter } from "./routes/health.routes.js";
+
+const app = express();
+
+const allowedOrigins = new Set(env.CORS_ORIGINS);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PATCH", "OPTIONS"],
+  })
+);
+
+app.use(express.json({ limit: "256kb" }));
+
+app.use("/api/health", healthRouter);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+app.listen(env.PORT, () => {
+  console.log(`CSC Finance API listening on http://localhost:${env.PORT}`);
+});

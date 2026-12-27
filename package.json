@@ -1,0 +1,19 @@
+{
+  "name": "wmsu-ccs-csc-finance",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "lint": "oxlint --deny-warnings -c .oxlintrc.json packages apps",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm --filter @csc/shared build && pnpm --filter @csc/api build && pnpm --filter @csc/officer-desktop build && pnpm --filter @csc/student-portal build",
+    "db:migrate": "pnpm --filter @csc/api db:migrate",
+    "db:verify": "pnpm --filter @csc/api db:verify",
+    "dev:api": "pnpm --filter @csc/api dev",
+    "dev:desktop": "pnpm --filter @csc/officer-desktop dev",
+    "dev:portal": "pnpm --filter @csc/student-portal dev"
+  },
+  "devDependencies": {
+    "oxlint": "^1.0.0",
+    "typescript": "^5.8.0"
+  }
+}

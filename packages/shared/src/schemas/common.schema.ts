@@ -1,0 +1,38 @@
+import { z } from "zod";
+
+export const uuidSchema = z.string().uuid("Must be a valid UUID");
+
+export const manilaDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
+  .refine((value) => {
+    const [yearStr, monthStr, dayStr] = value.split("-");
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const day = Number(dayStr);
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    return (
+      probe.getUTCFullYear() === year &&
+      probe.getUTCMonth() === month - 1 &&
+      probe.getUTCDate() === day
+    );
+  }, "Date must be a valid calendar date");
+
+export const officerRoleSchema = z.enum(["COUNCIL_COLLECTOR", "FINANCE_ADMIN"]);
+export type OfficerRole = z.infer<typeof officerRoleSchema>;
+
+export const paymentStatusSchema = z.enum(["PAID", "VOIDED"]);
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+
+export const auditEventTypeSchema = z.enum([
+  "PAYMENT_RECORDED",
+  "PAYMENT_VOIDED",
+  "FEE_CREATED",
+  "FEE_UPDATED",
+  "ROSTER_IMPORTED",
+  "STUDENT_CREATED",
+  "STUDENT_UPDATED",
+  "OFFICER_CREATED",
+  "OFFICER_UPDATED",
+]);
+export type AuditEventType = z.infer<typeof auditEventTypeSchema>;

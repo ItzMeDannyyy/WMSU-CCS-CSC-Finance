@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & temporary verification files
+*.log
+cookies-*.txt
+payload*.json
+
+# Rust / Tauri build artifacts
+apps/officer-desktop/src-tauri/target/
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
