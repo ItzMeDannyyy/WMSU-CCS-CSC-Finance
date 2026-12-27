@@ -8,3 +8,4 @@ export * from "./schemas/fee.schema.js";
 export * from "./schemas/student.schema.js";
 export * from "./schemas/payment.schema.js";
 export * from "./schemas/audit.schema.js";
+export * from "./schemas/slip.schema.js";

@@ -7,7 +7,7 @@ import { CollectPage } from "./pages/CollectPage";
 import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OfficersPage } from "./pages/OfficersPage";
-import { SlicePlaceholderPage } from "./pages/SlicePlaceholderPage";
+import { SlipPrintPage } from "./pages/SlipPrintPage";
 import { StudentsPage } from "./pages/StudentsPage";
 
 export function App() {
@@ -31,11 +31,7 @@ export function App() {
             element={
               <RequireAuth>
                 <AppShell>
-                  <SlicePlaceholderPage
-                    title="Student Payment Slip"
-                    description="System-formatted printable payment slip with control numbers and officer attribution."
-                    sliceLabel="Slice 7"
-                  />
+                  <SlipPrintPage mode="student" />
                 </AppShell>
               </RequireAuth>
             }
@@ -56,11 +52,7 @@ export function App() {
               <RequireAuth>
                 <RequireAdmin>
                   <AppShell>
-                    <SlicePlaceholderPage
-                      title="Audited Collection Summary Slip"
-                      description="Official printable audited summary report with signatories."
-                      sliceLabel="Slice 7"
-                    />
+                    <SlipPrintPage mode="audit-summary" />
                   </AppShell>
                 </RequireAdmin>
               </RequireAuth>

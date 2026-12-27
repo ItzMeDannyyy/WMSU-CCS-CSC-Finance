@@ -82,8 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
-      <aside className="w-64 shrink-0 border-r border-slate-200 bg-white flex flex-col">
+    <div className="min-h-screen flex bg-slate-50 text-slate-900 print:block print:bg-white">
+      <aside className="w-64 shrink-0 border-r border-slate-200 bg-white flex flex-col print:hidden">
         <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-200">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white">
             <ShieldCheck size={18} strokeWidth={2} aria-hidden="true" />
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {accessDeniedMessage && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900"
+            className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900 print:hidden"
           >
             <div className="flex items-center gap-2">
               <AlertTriangle size={16} strokeWidth={2} className="shrink-0" aria-hidden="true" />
@@ -172,7 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <main className="flex-1 p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-6 lg:p-8 print:p-0">{children}</main>
       </div>
     </div>
   );

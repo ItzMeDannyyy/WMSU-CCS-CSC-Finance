@@ -8,6 +8,7 @@ import { feeRouter } from "./routes/fee.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { officerRouter } from "./routes/officer.routes.js";
 import { paymentRouter } from "./routes/payment.routes.js";
+import { slipRouter } from "./routes/slip.routes.js";
 import { studentRouter } from "./routes/student.routes.js";
 
 const app = express();
@@ -45,6 +46,7 @@ app.use("/api/fees", feeRouter);
 app.use("/api/students", studentRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api/audit", auditRouter);
+app.use("/api/slips", slipRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -3,6 +3,7 @@ import type {
   ApiErrorEnvelope,
   AuditLogsResponse,
   AuditSummaryResponse,
+  AuditSummarySlipResponse,
   AuthMeResponse,
   CreateFeeRequest,
   CreateOfficerRequest,
@@ -22,6 +23,7 @@ import type {
   LogoutResponse,
   OfficerResponse,
   StudentResponse,
+  StudentSlipResponse,
   UpdateFeeRequest,
   UpdateOfficerRequest,
   UpdateStudentRequest,
@@ -348,4 +350,41 @@ export function getAuditLogsApi(
   if (options.offset !== undefined) params.set("offset", String(options.offset));
   const qs = params.toString();
   return apiRequest<AuditLogsResponse>(`/api/audit/logs${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function getStudentSlipApi(
+  studentUuid: string,
+  options: { academicPeriod?: string; batchId?: string } = {},
+  signal?: AbortSignal
+): Promise<StudentSlipResponse> {
+  const params = new URLSearchParams();
+  if (options.academicPeriod) params.set("academicPeriod", options.academicPeriod);
+  if (options.batchId) params.set("batchId", options.batchId);
+  const qs = params.toString();
+  return apiRequest<StudentSlipResponse>(
+    `/api/slips/student/${encodeURIComponent(studentUuid)}${qs ? `?${qs}` : ""}`,
+    { signal }
+  );
+}
+
+export function getAuditSummarySlipApi(
+  options: {
+    academicPeriod?: string;
+    from?: string;
+    to?: string;
+    feeCategoryId?: string;
+    officerId?: string;
+  } = {},
+  signal?: AbortSignal
+): Promise<AuditSummarySlipResponse> {
+  const params = new URLSearchParams();
+  if (options.academicPeriod) params.set("academicPeriod", options.academicPeriod);
+  if (options.from) params.set("from", options.from);
+  if (options.to) params.set("to", options.to);
+  if (options.feeCategoryId) params.set("feeCategoryId", options.feeCategoryId);
+  if (options.officerId) params.set("officerId", options.officerId);
+  const qs = params.toString();
+  return apiRequest<AuditSummarySlipResponse>(`/api/slips/audit-summary${qs ? `?${qs}` : ""}`, {
+    signal,
+  });
 }

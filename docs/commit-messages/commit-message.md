@@ -1,15 +1,15 @@
-feat: slice 6 automatic audit and reconciliation ledger
+feat: slice 7 student and audited collection slips
 
 ### Added
-- [Shared] `packages/shared/src/schemas/audit.schema.ts` (`auditSummaryQuerySchema`, `auditLogsQuerySchema` with strict 9-event enum & pagination bounds, `AuditCategorySummary`, `AuditOfficerSummary`, `AuditTotals`, `AuditSummaryResponse`, `AuditLogsResponse`)
-- [API] `audit.service.ts` (reusable `getAuditSummary` and `getAuditLogs` with `Asia/Manila` `UTC+8` inclusive date bounds, exact SQL `bigint` centavo sums, `unpaidCount`, inactive fee retention when payments exist) and `audit.routes.ts` (`GET /api/audit/summary`, `GET /api/audit/logs`)
-- [Desktop] `CategorySummaryCards.tsx`, `AuditLogTable.tsx` (event-type filter, pagination, structured summaries), and `AuditPage.tsx` (all 5 UI states, Collector-safe officer filter sourced strictly from `GET /api/audit/summary` `officers[]` without calling `/api/officers`, Admin-only link to `/slips/audit-summary`, Lucide icons only)
+- [Shared] `packages/shared/src/schemas/slip.schema.ts` (`studentSlipQuerySchema`, `StudentSlipResponse`, `AuditSummarySlipResponse`, signatory types)
+- [API] `slip.service.ts` (`getStudentSlip` returning `200` empty `items: []` for students with zero paid fees and retaining already-`PAID` inactive fees; `getAuditSummarySlip` reusing `getAuditSummary` for exact-centavo reconciliation with `AUD-YYYYMMDD-XXXXXX` report numbers and 3 signatories) and `slip.routes.ts` (`GET /api/slips/student/:id`, Admin-only `GET /api/slips/audit-summary`)
+- [Desktop] `StudentSlipView.tsx`, `AuditSummarySlipView.tsx`, and `SlipPrintPage.tsx` (all 5 UI states, Print/Save PDF button via `window.print()`, Lucide icons only)
 
 ### Changed
-- [API] Mounted `/api/audit` in `apps/api/src/index.ts`
-- [Desktop] Added `getAuditSummaryApi` and `getAuditLogsApi` to `apps/officer-desktop/src/api/client.ts`; wired `/audit` to `<AuditPage />` and added Admin-guarded `/slips/audit-summary` placeholder for Slice 7 in `App.tsx`
+- [API] Mounted `/api/slips` in `apps/api/src/index.ts`
+- [Desktop] Added `@media print` rules in `index.css`; added `print:hidden` to sidebar and notice banner in `AppShell.tsx`; added `getStudentSlipApi` and `getAuditSummarySlipApi` to `client.ts`; wired `/slips/student/:id` and `/slips/audit-summary` in `App.tsx`
 
 ### Testing & Verification
-- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 61 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
-- [API] Real `curl.exe` verification passed 8/8 cases (summary unauth `401`, `from > to` `400`, exact centavo reconciliation with `unpaidCount` + `voidedCount` + inactive fee retention `200`, single-day `Asia/Manila` PHT early-morning capture `10000`, logs unauth `401`, invalid `eventType` `400`, `limit=500` `400`, newest-first logs `200`); ephemeral test rows cleaned up
-- [UI] Confirmed zero references to `/api/officers` in `AuditPage.tsx`; verified Officer Desktop `/audit` served HTTP `200` on locked port `1420`
+- [Static] `pnpm build` (4/4), `pnpm typecheck` (4/4), `pnpm lint` (0 warnings, 0 errors, 67 files, 115 rules), and emoji scan (`EMOJI_HITS=0`) passed with zero suppressions
+- [API] Real `curl.exe` verification passed 9/9 cases (unauth `401`, bad UUID `400`, bad `batchId` `400`, missing student `404`, student slip `200` with 2 items incl. inactive fee & `25000`, unpaid student `200` `items: []`, collector audit slip `403`, admin `from > to` `400`, admin audit slip reconciling exact centavo `25000` with `GET /api/audit/summary` + 3 signatories); ephemeral test rows cleaned up
+- [UI] Verified Officer Desktop `/slips/audit-summary` returned HTTP `200` on port `1420` (already running with `strictPort: true`)
