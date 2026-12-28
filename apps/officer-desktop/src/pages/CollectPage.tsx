@@ -1,26 +1,47 @@
 import {
   ACADEMIC_PERIODS,
+  formatPhp,
   isAcademicPeriod,
   type AcademicPeriod,
   type CreatePaymentsResponse,
+  type FeeCategoryRecord,
   type StudentFeeStatusItem,
   type StudentWithFees,
 } from "@csc/shared";
-import { AlertCircle, CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Printer,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ApiClientError,
   listFeesApi,
   listStudentsApi,
   recordPaymentsApi,
   voidPaymentApi,
-} from "../api/client";
-import { StudentFeeChecklist } from "../components/StudentFeeChecklist";
-import { StudentSearchBar } from "../components/StudentSearchBar";
-import { VoidPaymentModal } from "../components/VoidPaymentModal";
-import { useOfficerAuth } from "../hooks/useOfficerAuth";
+} from "@/api/client";
+import { PaymentConfirmDialog } from "@/components/PaymentConfirmDialog";
+import { StudentSearchBar } from "@/components/StudentSearchBar";
+import { VoidPaymentModal } from "@/components/VoidPaymentModal";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useOfficerAuth } from "@/hooks/useOfficerAuth";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 50;
 
 type LoadResult =
   | { ok: true; students: StudentWithFees[]; total: number }
@@ -29,6 +50,7 @@ type LoadResult =
 async function fetchCollectionList(
   q: string,
   academicPeriod: string,
+  offset: number,
   signal?: AbortSignal
 ): Promise<LoadResult> {
   try {
@@ -37,7 +59,7 @@ async function fetchCollectionList(
         q: q.trim() || undefined,
         academicPeriod: academicPeriod || undefined,
         limit: PAGE_SIZE,
-        offset: 0,
+        offset,
       },
       signal
     );
@@ -65,14 +87,38 @@ export function CollectPage() {
     ...ACADEMIC_PERIODS,
   ]);
   const [selectedPeriod, setSelectedPeriod] = useState<AcademicPeriod | "">("");
+  const [feeOptions, setFeeOptions] = useState<FeeCategoryRecord[]>([]);
+  const [selectedFeeId, setSelectedFeeId] = useState("");
+  const [offset, setOffset] = useState(0);
+
   const [students, setStudents] = useState<StudentWithFees[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+  const [lastReceiptNotice, setLastReceiptNotice] = useState<{
+    studentId: string;
+    studentName: string;
+    receipt: CreatePaymentsResponse;
+  } | null>(null);
   const [voidTarget, setVoidTarget] = useState<{
     student: StudentWithFees;
     fee: StudentFeeStatusItem;
   } | null>(null);
+
+  const activeScopeFeeId = isAdmin
+    ? selectedFeeId || null
+    : (officer?.assignedFeeCategoryId ?? null);
+
+  const activeScopeFeeName = isAdmin
+    ? (feeOptions.find((fee) => fee.id === selectedFeeId)?.name ?? null)
+    : (officer?.assignedFeeCategoryName ?? null);
+
+  const activeStudent = activeStudentId
+    ? (students.find((item) => item.id === activeStudentId) ?? null)
+    : null;
+
+  const activeFeeOptions = feeOptions.filter((fee) => fee.isActive);
 
   useEffect(() => {
     function handleSlashShortcut(event: KeyboardEvent) {
@@ -102,10 +148,11 @@ export function CollectPage() {
       .then((res) => {
         if (!controller.signal.aborted) {
           setAcademicPeriods(res.academicPeriods);
+          setFeeOptions(res.fees);
         }
       })
       .catch(() => {
-        // Non-fatal: student list still works without period filter options
+        // Non-fatal: student list still works without fee/period filter options
       });
     return () => {
       controller.abort();
@@ -123,26 +170,28 @@ export function CollectPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchCollectionList(debouncedQuery, selectedPeriod, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.ok) {
-        setStudents(result.students);
-        setTotal(result.total);
-        setLoadError(null);
-      } else if (!result.aborted) {
-        setLoadError(result.message);
+    void fetchCollectionList(debouncedQuery, selectedPeriod, offset, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        if (result.ok) {
+          setStudents(result.students);
+          setTotal(result.total);
+          setLoadError(null);
+        } else if (!result.aborted) {
+          setLoadError(result.message);
+        }
+        setIsLoading(false);
       }
-      setIsLoading(false);
-    });
+    );
     return () => {
       controller.abort();
     };
-  }, [debouncedQuery, selectedPeriod]);
+  }, [debouncedQuery, selectedPeriod, offset]);
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
-    const result = await fetchCollectionList(debouncedQuery, selectedPeriod);
+    const result = await fetchCollectionList(debouncedQuery, selectedPeriod, offset);
     if (result.ok) {
       setStudents(result.students);
       setTotal(result.total);
@@ -150,7 +199,7 @@ export function CollectPage() {
       setLoadError(result.message);
     }
     setIsLoading(false);
-  }, [debouncedQuery, selectedPeriod]);
+  }, [debouncedQuery, selectedPeriod, offset]);
 
   async function handleConfirmPayment(
     studentId: string,
@@ -163,11 +212,20 @@ export function CollectPage() {
 
   async function handleConfirmVoid(paymentId: string, reason: string): Promise<void> {
     await voidPaymentApi(paymentId, { reason });
+    setLastReceiptNotice(null);
     await refresh();
   }
 
+  const pageStart = total === 0 ? 0 : offset + 1;
+  const pageEnd = Math.min(offset + students.length, total);
+  const canPrev = offset > 0;
+  const canNext = offset + PAGE_SIZE < total;
+  const statusColumnHeader = activeScopeFeeName
+    ? `Payment Status (${activeScopeFeeName})`
+    : "Payment Status";
+
   return (
-    <div className="max-w-5xl space-y-6 animate-[fade-up_160ms_ease-out]">
+    <div className="max-w-6xl space-y-5 animate-[fade-up_160ms_ease-out]">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
@@ -177,8 +235,11 @@ export function CollectPage() {
             Collection Workspace
           </h1>
           <p className="mt-1 text-sm text-[#5e6d69]">
-            Press <kbd className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">/</kbd>{" "}
-            to search, Tab and Space to select fees, and Enter to confirm.
+            Click any student row to confirm and mark payment as paid. Press{" "}
+            <kbd className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+              /
+            </kbd>{" "}
+            to search.
           </p>
         </div>
         <button
@@ -235,6 +296,51 @@ export function CollectPage() {
           </div>
         ))}
 
+      {lastReceiptNotice && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2
+              size={16}
+              strokeWidth={2}
+              className="shrink-0 text-emerald-700"
+              aria-hidden="true"
+            />
+            <span className="truncate sm:whitespace-normal">
+              Marked <span className="font-semibold">{lastReceiptNotice.studentName}</span> as
+              paid —{" "}
+              <span className="font-mono font-semibold">
+                {formatPhp(lastReceiptNotice.receipt.totalCentavos)}
+              </span>{" "}
+              (
+              <span className="font-mono text-xs">
+                {lastReceiptNotice.receipt.payments.map((p) => p.controlNumber).join(", ")}
+              </span>
+              )
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to={`/slips/student/${encodeURIComponent(lastReceiptNotice.studentId)}`}
+              className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/60 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            >
+              <Printer size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Open Slip</span>
+            </Link>
+            <button
+              type="button"
+              aria-label="Dismiss payment confirmation"
+              onClick={() => setLastReceiptNotice(null)}
+              className="rounded p-1 text-emerald-800 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            >
+              <X size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#e2e7e4] bg-white p-3.5 sm:p-4 shadow-xs">
         <StudentSearchBar
           inputId="collect-search-input"
@@ -243,15 +349,32 @@ export function CollectPage() {
           value={searchText}
           onChange={(next) => {
             setIsLoading(true);
+            setOffset(0);
             setSearchText(next);
           }}
         />
+        {isAdmin && (
+          <select
+            aria-label="Filter payment status by fee category"
+            value={selectedFeeId}
+            onChange={(e) => setSelectedFeeId(e.target.value)}
+            className="w-full sm:w-auto rounded-lg border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-[#101917] transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+          >
+            <option value="">All Fee Categories</option>
+            {activeFeeOptions.map((fee) => (
+              <option key={fee.id} value={fee.id}>
+                {fee.name} ({fee.academicPeriod})
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Filter by academic period"
           value={selectedPeriod}
           onChange={(e) => {
             const next = e.target.value;
             setIsLoading(true);
+            setOffset(0);
             setSelectedPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
           }}
           className="w-full sm:w-auto rounded-lg border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-[#101917] transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
@@ -265,7 +388,7 @@ export function CollectPage() {
         </select>
         {!isLoading && !loadError && (
           <span className="inline-flex shrink-0 items-center rounded-full border border-[#e2e7e4] bg-[#f1f4f2] px-3 py-1 font-mono text-xs font-medium text-[#4a5854]">
-            {students.length} / {total}
+            {pageStart}–{pageEnd} / {total}
           </span>
         )}
       </div>
@@ -290,34 +413,7 @@ export function CollectPage() {
         </div>
       )}
 
-      {isLoading && (
-        <div className="space-y-4">
-          {Array.from({ length: 2 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="animate-pulse overflow-hidden rounded-2xl border border-[#e2e7e4] bg-white shadow-xs"
-            >
-              <div className="flex items-center justify-between gap-4 border-b border-[#e2e7e4] bg-[#f6f7f6]/70 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-200" />
-                  <div className="space-y-1.5">
-                    <div className="h-4 w-44 rounded bg-slate-200" />
-                    <div className="h-3 w-56 rounded bg-slate-100" />
-                  </div>
-                </div>
-                <div className="h-8 w-28 rounded-lg bg-slate-200" />
-              </div>
-              <div className="space-y-3 p-5">
-                <div className="h-14 w-full rounded-xl bg-slate-100" />
-                <div className="h-14 w-full rounded-xl bg-slate-100" />
-                <div className="h-12 w-full rounded-xl bg-[#f1f4f2]" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!isLoading && !loadError && students.length === 0 && (
+      {!isLoading && !loadError && students.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f1f4f2] text-[#5e6d69]">
             <CreditCard size={24} strokeWidth={1.5} aria-hidden="true" />
@@ -337,6 +433,7 @@ export function CollectPage() {
               type="button"
               onClick={() => {
                 setIsLoading(true);
+                setOffset(0);
                 setSearchText("");
               }}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
@@ -345,29 +442,216 @@ export function CollectPage() {
             </button>
           )}
         </section>
+      ) : (
+        <section className="overflow-hidden rounded-2xl border border-[#e2e7e4] bg-white shadow-xs">
+          <Table>
+            <TableHeader className="bg-[#f6f7f6]">
+              <TableRow className="border-b border-[#e2e7e4] hover:bg-[#f6f7f6]">
+                <TableHead className="px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
+                  Full Name
+                </TableHead>
+                <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
+                  Student ID
+                </TableHead>
+                <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
+                  Email
+                </TableHead>
+                <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
+                  {statusColumnHeader}
+                </TableHead>
+                <TableHead className="px-5 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
+                  Slip
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading &&
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <TableRow key={idx} className="animate-pulse border-[#e2e7e4] hover:bg-white">
+                    <TableCell className="px-5 py-3.5">
+                      <div className="h-4 w-48 rounded bg-slate-200" />
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <div className="h-4 w-24 rounded bg-slate-100" />
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <div className="h-4 w-44 rounded bg-slate-100" />
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <div className="h-5 w-28 rounded-full bg-slate-200" />
+                    </TableCell>
+                    <TableCell className="px-5 py-3.5 text-right">
+                      <div className="ml-auto h-7 w-16 rounded-md bg-slate-100" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+
+              {!isLoading &&
+                students.map((student) => {
+                  const scopedFee = activeScopeFeeId
+                    ? (student.fees.find((f) => f.feeCategoryId === activeScopeFeeId) ?? null)
+                    : null;
+                  const hasPaidFees = student.fees.some((f) => f.status === "PAID");
+
+                  return (
+                    <TableRow
+                      key={student.id}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Manage payment for ${student.fullName} (${student.studentId})`}
+                      onClick={() => setActiveStudentId(student.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setActiveStudentId(student.id);
+                        }
+                      }}
+                      className="cursor-pointer border-[#e2e7e4] transition-colors hover:bg-emerald-50/40 focus:bg-emerald-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-700/40"
+                    >
+                      <TableCell className="px-5 py-3.5 font-medium text-[#101917]">
+                        {student.fullName}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 font-mono text-xs text-[#4a5854]">
+                        {student.studentId}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-xs text-[#5e6d69]">
+                        {student.schoolEmail}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        {activeScopeFeeId ? (
+                          scopedFee ? (
+                            scopedFee.status === "PAID" ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                  <CheckCircle2
+                                    size={11}
+                                    strokeWidth={2.2}
+                                    aria-hidden="true"
+                                  />
+                                  <span>PAID</span>
+                                </span>
+                                <span className="font-mono text-[11px] text-[#5e6d69]">
+                                  {scopedFee.controlNumber ?? ""}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300/90 bg-[#f1f4f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#4a5854]">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-1.5 w-1.5 rounded-full bg-slate-400"
+                                  />
+                                  <span>UNPAID</span>
+                                </span>
+                                <span className="font-mono text-[11px] text-[#5e6d69]">
+                                  {formatPhp(scopedFee.amountCentavos)}
+                                </span>
+                              </div>
+                            )
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )
+                        ) : student.fees.length === 0 ? (
+                          <span className="text-xs text-slate-400">—</span>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {student.fees.map((fee) => (
+                              <span
+                                key={fee.feeCategoryId}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                  fee.status === "PAID"
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                    : "border-slate-300/90 bg-[#f1f4f2] text-[#4a5854]"
+                                }`}
+                              >
+                                {fee.status === "PAID" && (
+                                  <CheckCircle2
+                                    size={10}
+                                    strokeWidth={2.2}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>
+                                  {fee.name}: {fee.status}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-5 py-3.5 text-right">
+                        {hasPaidFees ? (
+                          <Link
+                            to={`/slips/student/${encodeURIComponent(student.id)}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300/90 bg-white px-2.5 py-1 text-xs font-medium text-[#101917] transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                          >
+                            <Printer size={12} strokeWidth={2} aria-hidden="true" />
+                            <span>Slip</span>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+            </TableBody>
+          </Table>
+
+          {!isLoading && total > PAGE_SIZE && (
+            <div className="flex items-center justify-between border-t border-[#e2e7e4] bg-[#f6f7f6]/70 px-5 py-3 text-xs text-[#5e6d69]">
+              <span>
+                Showing <span className="font-mono font-medium text-[#101917]">{pageStart}</span>
+                –<span className="font-mono font-medium text-[#101917]">{pageEnd}</span> of{" "}
+                <span className="font-mono font-medium text-[#101917]">{total}</span> students
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!canPrev}
+                  onClick={() => {
+                    setIsLoading(true);
+                    setOffset((prev) => Math.max(0, prev - PAGE_SIZE));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#4a5854] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ChevronLeft size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canNext}
+                  onClick={() => {
+                    setIsLoading(true);
+                    setOffset((prev) => prev + PAGE_SIZE);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#4a5854] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
-      {!isLoading && students.length > 0 && (
-        <div className="space-y-4">
-          <p className="text-xs font-medium text-[#5e6d69]">
-            Showing <span className="font-mono text-[#101917]">{students.length}</span> of{" "}
-            <span className="font-mono text-[#101917]">{total}</span> matching student
-            {total === 1 ? "" : "s"}
-          </p>
-          {students.map((student) => (
-            <StudentFeeChecklist
-              key={student.id}
-              student={student}
-              isAdmin={isAdmin}
-              assignedFeeCategoryId={
-                isAdmin ? null : (officer?.assignedFeeCategoryId ?? null)
-              }
-              onConfirmPayment={handleConfirmPayment}
-              onOpenVoid={(st, fee) => setVoidTarget({ student: st, fee })}
-            />
-          ))}
-        </div>
-      )}
+      <PaymentConfirmDialog
+        student={activeStudent}
+        isAdmin={isAdmin}
+        targetFeeCategoryId={activeScopeFeeId}
+        onClose={() => setActiveStudentId(null)}
+        onConfirmPayment={handleConfirmPayment}
+        onPaymentSuccess={(student, receipt) =>
+          setLastReceiptNotice({
+            studentId: student.id,
+            studentName: student.fullName,
+            receipt,
+          })
+        }
+        onOpenVoid={(st, fee) => setVoidTarget({ student: st, fee })}
+      />
 
       {voidTarget && (
         <VoidPaymentModal
