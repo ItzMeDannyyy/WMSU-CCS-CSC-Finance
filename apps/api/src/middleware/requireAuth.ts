@@ -5,6 +5,8 @@ import { AppError } from "./errorHandler.js";
 
 export interface AuthenticatedOfficerContext {
   sessionId: string;
+  isLocked: boolean;
+  lockedAtUtc: string | null;
   officer: AuthOfficer;
 }
 
@@ -27,6 +29,24 @@ function extractBearerToken(headerValue: string | undefined): string | null {
   return token.trim();
 }
 
+export async function requireOfficerAllowLocked(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
+      throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
+    }
+    const session = await authenticateBearerToken(token);
+    req.auth = session;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function requireOfficer(
   req: Request,
   _res: Response,
@@ -38,6 +58,13 @@ export async function requireOfficer(
       throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
     }
     const session = await authenticateBearerToken(token);
+    if (session.isLocked) {
+      throw new AppError(
+        423,
+        "SESSION_LOCKED",
+        "Workstation is in idle lock mode. Unlock with your password to continue."
+      );
+    }
     req.auth = session;
     next();
   } catch (err) {

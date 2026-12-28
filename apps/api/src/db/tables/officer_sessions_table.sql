@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS "officer_sessions" (
   "token_hash" varchar(64) NOT NULL UNIQUE,
   "expires_at" timestamp with time zone NOT NULL,
   "revoked_at" timestamp with time zone,
+  "locked_at" timestamp with time zone,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 

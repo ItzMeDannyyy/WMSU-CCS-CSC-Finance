@@ -1,9 +1,18 @@
-import { loginRequestSchema, type AuthMeResponse } from "@csc/shared";
+import {
+  loginRequestSchema,
+  unlockSessionSchema,
+  type AuthMeResponse,
+} from "@csc/shared";
 import { Router } from "express";
 import { AppError } from "../middleware/errorHandler.js";
-import { loginRateLimiter } from "../middleware/rateLimit.js";
-import { requireOfficer } from "../middleware/requireAuth.js";
-import { loginOfficer, logoutSession } from "../services/auth.service.js";
+import { loginRateLimiter, sessionUnlockRateLimiter } from "../middleware/rateLimit.js";
+import { requireOfficerAllowLocked } from "../middleware/requireAuth.js";
+import {
+  lockSession,
+  loginOfficer,
+  logoutSession,
+  unlockSession,
+} from "../services/auth.service.js";
 
 export const authRouter = Router();
 
@@ -17,7 +26,7 @@ authRouter.post("/login", loginRateLimiter, async (req, res, next) => {
   }
 });
 
-authRouter.post("/logout", requireOfficer, async (req, res, next) => {
+authRouter.post("/logout", requireOfficerAllowLocked, async (req, res, next) => {
   try {
     if (!req.auth) {
       throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
@@ -29,11 +38,45 @@ authRouter.post("/logout", requireOfficer, async (req, res, next) => {
   }
 });
 
-authRouter.get("/me", requireOfficer, (req, res, next) => {
+authRouter.post("/lock", requireOfficerAllowLocked, async (req, res, next) => {
+  try {
+    if (!req.auth) {
+      throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
+    }
+    const result = await lockSession(req.auth.sessionId);
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post(
+  "/unlock",
+  requireOfficerAllowLocked,
+  sessionUnlockRateLimiter,
+  async (req, res, next) => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, "UNAUTHORIZED", "Authentication token is required");
+      }
+      const input = unlockSessionSchema.parse(req.body);
+      const result = await unlockSession(req.auth.officer.id, req.auth.sessionId, input.password);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+authRouter.get("/me", requireOfficerAllowLocked, (req, res, next) => {
   if (!req.auth) {
     next(new AppError(401, "UNAUTHORIZED", "Authentication token is required"));
     return;
   }
-  const payload: AuthMeResponse = { officer: req.auth.officer };
+  const payload: AuthMeResponse = {
+    officer: req.auth.officer,
+    isLocked: req.auth.isLocked,
+    lockedAtUtc: req.auth.lockedAtUtc,
+  };
   res.status(200).json(payload);
 });

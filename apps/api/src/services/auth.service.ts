@@ -5,9 +5,10 @@ import type {
   LoginResponse,
   LogoutResponse,
   OfficerRole,
+  SessionLockResponse,
 } from "@csc/shared";
 import bcrypt from "bcryptjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { feeCategories, officerFeeAssignments, officerSessions, officers } from "../db/schema.js";
 import { env } from "../env.js";
@@ -80,6 +81,8 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
 
 export interface AuthenticatedSession {
   sessionId: string;
+  isLocked: boolean;
+  lockedAtUtc: string | null;
   officer: AuthOfficer;
 }
 
@@ -91,6 +94,7 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       sessionId: officerSessions.id,
       expiresAt: officerSessions.expiresAt,
       revokedAt: officerSessions.revokedAt,
+      lockedAt: officerSessions.lockedAt,
       officerId: officers.id,
       username: officers.username,
       fullName: officers.fullName,
@@ -121,6 +125,8 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
 
   return {
     sessionId: row.sessionId,
+    isLocked: row.lockedAt !== null,
+    lockedAtUtc: row.lockedAt ? row.lockedAt.toISOString() : null,
     officer: {
       id: row.officerId,
       username: row.username,
@@ -131,6 +137,74 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       assignedFeeCategoryName: row.assignedFeeCategoryName ?? null,
       assignedFeeAcademicPeriod: row.assignedFeeAcademicPeriod ?? null,
     },
+  };
+}
+
+export async function lockSession(sessionId: string): Promise<SessionLockResponse> {
+  revokeFeeCreateTokensForSession(sessionId);
+
+  const [updated] = await db
+    .update(officerSessions)
+    .set({
+      lockedAt: sql`COALESCE(${officerSessions.lockedAt}, now())`,
+    })
+    .where(and(eq(officerSessions.id, sessionId), isNull(officerSessions.revokedAt)))
+    .returning({
+      lockedAt: officerSessions.lockedAt,
+    });
+
+  if (!updated || !updated.lockedAt) {
+    throw new AppError(401, "UNAUTHORIZED", "Session is invalid or expired");
+  }
+
+  return {
+    ok: true,
+    isLocked: true,
+    lockedAtUtc: updated.lockedAt.toISOString(),
+  };
+}
+
+export async function unlockSession(
+  officerId: string,
+  sessionId: string,
+  password: string
+): Promise<SessionLockResponse> {
+  const [officer] = await db
+    .select({
+      passwordHash: officers.passwordHash,
+      isActive: officers.isActive,
+    })
+    .from(officers)
+    .where(eq(officers.id, officerId))
+    .limit(1);
+
+  if (!officer || !officer.isActive) {
+    throw new AppError(401, "ACCOUNT_DEACTIVATED", "Officer account has been deactivated");
+  }
+
+  const passwordMatches = await bcrypt.compare(password, officer.passwordHash);
+  if (!passwordMatches) {
+    throw new AppError(
+      403,
+      "INVALID_CONFIRMATION_PASSWORD",
+      "Incorrect password. Please try again."
+    );
+  }
+
+  const [updated] = await db
+    .update(officerSessions)
+    .set({ lockedAt: null })
+    .where(and(eq(officerSessions.id, sessionId), isNull(officerSessions.revokedAt)))
+    .returning({ id: officerSessions.id });
+
+  if (!updated) {
+    throw new AppError(401, "UNAUTHORIZED", "Session is invalid or expired");
+  }
+
+  return {
+    ok: true,
+    isLocked: false,
+    lockedAtUtc: null,
   };
 }
 

@@ -5,9 +5,9 @@
 --   - Import officers.sql, students.sql, and fee_categories.sql first.
 --
 -- Attribution:
---   - CSC Fee (5 payments)               -> csc_fee_collector (CSC Fee Collector)
---   - Gender Club Fee (5 payments)       -> gender_club_collector (Gender Club Fee Collector)
---   - Venom Publication Fee (5 payments) -> venom_pub_collector (Venom Publication Fee Collector)
+--   - CSC Fee (5 payments)               -> csc_fee_collector (Francis John Mirayalangkosaase)
+--   - Gender Club Fee (5 payments)       -> gender_club_collector (Paolo Gregory Eubang)
+--   - Venom Publication Fee (5 payments) -> venom_pub_collector (Paolo Amensantos)
 --
 -- Note:
 --   - Re-running safely skips rows conflicting on control_number or active (student_id, fee_category_id).
@@ -41,21 +41,21 @@ SELECT
   v."paid_at"::timestamptz
 FROM (
   VALUES
-    -- CSC Fee (collected by CSC Fee Collector)
+    -- CSC Fee (collected by Francis John Mirayalangkosaase)
     ('CSC-2026-000001', '2022-00104', 'CSC Fee', '1st Sem', 'csc_fee_collector', '2026-08-17 09:15:00+08'),
     ('CSC-2026-000002', '2022-00127', 'CSC Fee', '1st Sem', 'csc_fee_collector', '2026-08-17 09:42:00+08'),
     ('CSC-2026-000003', '2023-00112', 'CSC Fee', '1st Sem', 'csc_fee_collector', '2026-08-18 10:05:00+08'),
     ('CSC-2026-000004', '2024-00109', 'CSC Fee', '1st Sem', 'csc_fee_collector', '2026-08-19 13:20:00+08'),
     ('CSC-2026-000005', '2025-00115', 'CSC Fee', '1st Sem', 'csc_fee_collector', '2026-08-20 14:10:00+08'),
 
-    -- Gender Club Fee (collected by Gender Club Fee Collector)
+    -- Gender Club Fee (collected by Paolo Gregory Eubang)
     ('CSC-2026-000006', '2022-00104', 'Gender Club Fee', '1st Sem', 'gender_club_collector', '2026-08-17 10:30:00+08'),
     ('CSC-2026-000007', '2022-00127', 'Gender Club Fee', '1st Sem', 'gender_club_collector', '2026-08-18 11:12:00+08'),
     ('CSC-2026-000008', '2023-00112', 'Gender Club Fee', '1st Sem', 'gender_club_collector', '2026-08-19 09:25:00+08'),
     ('CSC-2026-000009', '2024-00143', 'Gender Club Fee', '1st Sem', 'gender_club_collector', '2026-08-20 15:04:00+08'),
     ('CSC-2026-000010', '2026-00106', 'Gender Club Fee', '1st Sem', 'gender_club_collector', '2026-08-21 10:48:00+08'),
 
-    -- Venom Publication Fee (collected by Venom Publication Fee Collector)
+    -- Venom Publication Fee (collected by Paolo Amensantos)
     ('CSC-2026-000011', '2022-00104', 'Venom Publication Fee', '1st Sem', 'venom_pub_collector', '2026-08-17 13:18:00+08'),
     ('CSC-2026-000012', '2023-00112', 'Venom Publication Fee', '1st Sem', 'venom_pub_collector', '2026-08-18 14:35:00+08'),
     ('CSC-2026-000013', '2023-00138', 'Venom Publication Fee', '1st Sem', 'venom_pub_collector', '2026-08-19 15:22:00+08'),

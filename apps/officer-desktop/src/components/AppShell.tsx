@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   CreditCard,
   Loader2,
+  Lock,
   LogOut,
   Menu,
   ShieldCheck,
@@ -212,6 +213,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             <span>{isLoggingOut ? "Signing out..." : "Sign Out"}</span>
           </button>
+
+          <p className="flex items-center justify-center gap-1.5 text-[10px] text-emerald-100/45">
+            <Lock size={11} strokeWidth={2} aria-hidden="true" />
+            <span className="font-mono">Ctrl+Shift+Alt+Enter</span>
+            <span>to lock</span>
+          </p>
         </div>
       </>
     );

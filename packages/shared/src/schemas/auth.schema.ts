@@ -35,8 +35,25 @@ export interface LoginResponse {
   officer: LoginOfficer;
 }
 
+export const unlockSessionSchema = z.object({
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(128, "Password must be at most 128 characters"),
+});
+
+export type UnlockSessionRequest = z.infer<typeof unlockSessionSchema>;
+
 export interface AuthMeResponse {
   officer: AuthOfficer;
+  isLocked: boolean;
+  lockedAtUtc: string | null;
+}
+
+export interface SessionLockResponse {
+  ok: true;
+  isLocked: boolean;
+  lockedAtUtc: string | null;
 }
 
 export interface LogoutResponse {

@@ -1,11 +1,36 @@
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useOfficerAuth } from "../hooks/useOfficerAuth";
+import { IdleLockScreen } from "./IdleLockScreen";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { status, errorMessage, retrySession } = useOfficerAuth();
+  const { status, isIdleLocked, errorMessage, retrySession, lockWorkstation } =
+    useOfficerAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (status !== "authenticated" || isIdleLocked) return;
+
+    function handleLockShortcut(event: KeyboardEvent) {
+      const isLockCombo =
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.altKey &&
+        event.key === "Enter" &&
+        !event.repeat;
+
+      if (!isLockCombo) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void lockWorkstation();
+    }
+
+    window.addEventListener("keydown", handleLockShortcut, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", handleLockShortcut, { capture: true });
+    };
+  }, [status, isIdleLocked, lockWorkstation]);
 
   if (status === "loading") {
     return (
@@ -55,6 +80,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === "unauthenticated") {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  if (isIdleLocked) {
+    return <IdleLockScreen />;
   }
 
   return <>{children}</>;

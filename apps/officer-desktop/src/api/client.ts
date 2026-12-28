@@ -21,8 +21,10 @@ import type {
   LoginResponse,
   LogoutResponse,
   OfficerResponse,
+  SessionLockResponse,
   StudentResponse,
   StudentSlipResponse,
+  UnlockSessionRequest,
   UpdateFeeRequest,
   UpdateOfficerRequest,
   UpdateStudentRequest,
@@ -33,6 +35,7 @@ import type {
 } from "@csc/shared";
 
 export const TOKEN_STORAGE_KEY = "csc_officer_token";
+export const IDLE_LOCK_STORAGE_KEY = "csc_officer_idle_locked";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3001").replace(
   /\/+$/,
@@ -55,9 +58,34 @@ export function setStoredToken(token: string): void {
   }
 }
 
+export function getStoredIdleLocked(): boolean {
+  try {
+    return window.localStorage.getItem(IDLE_LOCK_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setStoredIdleLocked(locked: boolean): void {
+  try {
+    if (locked) {
+      window.localStorage.setItem(IDLE_LOCK_STORAGE_KEY, "1");
+    } else {
+      window.localStorage.removeItem(IDLE_LOCK_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function clearStoredIdleLocked(): void {
+  setStoredIdleLocked(false);
+}
+
 export function clearStoredToken(): void {
   try {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(IDLE_LOCK_STORAGE_KEY);
   } catch {
     // Ignore storage errors cleanly
   }
@@ -83,11 +111,17 @@ export class ApiClientError extends Error {
 }
 
 type UnauthorizedHandler = (code: ErrorCode, message: string) => void;
+type SessionLockedHandler = () => void;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let sessionLockedHandler: SessionLockedHandler | null = null;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler;
+}
+
+export function setSessionLockedHandler(handler: SessionLockedHandler | null): void {
+  sessionLockedHandler = handler;
 }
 
 function isErrorEnvelope(payload: unknown): payload is ApiErrorEnvelope {
@@ -176,6 +210,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       }
     }
 
+    if (response.status === 423 && code === "SESSION_LOCKED") {
+      setStoredIdleLocked(true);
+      if (sessionLockedHandler) {
+        sessionLockedHandler();
+      }
+    }
+
     throw new ApiClientError(response.status, code, message, details);
   }
 
@@ -201,6 +242,20 @@ export function getMeApi(signal?: AbortSignal): Promise<AuthMeResponse> {
 export function logoutApi(): Promise<LogoutResponse> {
   return apiRequest<LogoutResponse>("/api/auth/logout", {
     method: "POST",
+    skipUnauthorizedRedirect: true,
+  });
+}
+
+export function lockSessionApi(): Promise<SessionLockResponse> {
+  return apiRequest<SessionLockResponse>("/api/auth/lock", {
+    method: "POST",
+  });
+}
+
+export function unlockSessionApi(input: UnlockSessionRequest): Promise<SessionLockResponse> {
+  return apiRequest<SessionLockResponse>("/api/auth/unlock", {
+    method: "POST",
+    body: input,
     skipUnauthorizedRedirect: true,
   });
 }

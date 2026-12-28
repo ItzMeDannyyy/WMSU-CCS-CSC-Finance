@@ -22,6 +22,13 @@
       "when": 1766888700000,
       "tag": "0002_officer_fee_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1766898100000,
+      "tag": "0003_session_idle_lock",
+      "breakpoints": true
     }
   ]
 }

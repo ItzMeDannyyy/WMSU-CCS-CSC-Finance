@@ -1,17 +1,18 @@
-feat(desktop): convert collection workspace to shadcn table with alert-dialog payment confirmation
+feat(security): add tamper-proof idle lock mode and update named collector profiles
 
 ### Added
-- [UI Setup] Configured shadcn/ui in `apps/officer-desktop`: `@/*` alias in `tsconfig.json` and `vite.config.ts`, `components.json`, `src/lib/utils.ts` (`clsx` + `tailwind-merge`), and Tailwind v4 semantic tokens in `src/index.css`
-- [UI Components] Added shadcn `src/components/ui/table.tsx`, `src/components/ui/alert-dialog.tsx`, and `src/components/ui/button.tsx` via `pnpm dlx shadcn@latest add` (updated `cn` imports to `@/lib/utils`, added `class-variance-authority`, removed unused `cn` package)
-- [Collection] Added `apps/officer-desktop/src/components/PaymentConfirmDialog.tsx` using shadcn `AlertDialog` for single-fee (`COUNCIL_COLLECTOR` / filtered admin) and batch (`FINANCE_ADMIN` all-fees) payment confirmation, receipt preview, slip link, and void trigger
+- [Idle Lock / DB] Added `officer_sessions.locked_at` column via `apps/api/src/db/migrations/0003_session_idle_lock.sql` and registered in `meta/_journal.json`
+- [Idle Lock / Shared] Added `SESSION_LOCKED` error code, `unlockSessionSchema` / `UnlockSessionRequest`, `SessionLockResponse`, and `isLocked` / `lockedAtUtc` on `AuthMeResponse`
+- [Idle Lock / API] Added `POST /api/auth/lock` and `POST /api/auth/unlock` (`sessionUnlockRateLimiter`, returning `403 INVALID_CONFIRMATION_PASSWORD` on mismatch so sessions stay locked without logging out), `requireOfficerAllowLocked`, and `423 SESSION_LOCKED` enforcement in `requireOfficer` across all operational routes; revokes pending fee-create confirmation tokens on lock
+- [Idle Lock / Desktop] Added `apps/officer-desktop/src/components/IdleLockScreen.tsx` (full-screen opaque non-interactive lock screen + shadcn `AlertDialog` password unlock triggered by `Ctrl + Shift + Alt + Enter`, guarded against `event.repeat`), workspace unmount & capture-phase lock shortcut in `AuthGuard.tsx`, server-synced lock state in `useOfficerAuth.tsx` / `client.ts`, and subtle sidebar shortcut hint in `AppShell.tsx`
 
 ### Changed
-- [Collection] Refactored `apps/officer-desktop/src/pages/CollectPage.tsx` to a tabular shadcn `<Table>` with **Full Name**, **Student ID**, **Email**, **Payment Status (`<Fee>`)**, and **Slip** columns, row-click and keyboard (`Enter`/`Space`) modal trigger, `PAGE_SIZE = 50` pagination, dismissible receipt banner, and **Fee Category** filter for admins
-
-### Removed
-- [Cleanup] Deleted unused `apps/officer-desktop/src/components/StudentFeeChecklist.tsx`
+- [Database / DDL] Added `locked_at` to `apps/api/src/db/tables/officer_sessions_table.sql`
+- [Officers / Seed & Rules] Updated named Council Collector profiles (`Paolo Gregory Eubang` — Gender Club Fee, `Francis John Mirayalangkosaase` — CSC Fee, `Paolo Amensantos` — Venom Publication Fee) in `apps/api/src/db/seeds/officers.sql`, `apps/api/src/db/seeds/payments.sql`, and `AGENTS.md`
 
 ### Verification
-- `pnpm lint` passed (`0 warnings, 0 errors`, 78 files, 115 rules)
+- `pnpm db:migrate` & `pnpm db:verify` passed cleanly
+- Backend Idle Lock security checks passed (`login -> isLocked=false`, `lockSession -> isLocked=true`, wrong password -> `403 INVALID_CONFIRMATION_PASSWORD`, correct password -> `isLocked=false`, `officer_sessions_table.sql` verified)
+- `pnpm lint` passed (`0 warnings, 0 errors`, 79 files, 115 rules)
 - `pnpm typecheck` passed (`4/4` workspace packages)
 - `pnpm build` passed (`@csc/shared`, `@csc/api`, `@csc/officer-desktop`, `@csc/student-portal`)

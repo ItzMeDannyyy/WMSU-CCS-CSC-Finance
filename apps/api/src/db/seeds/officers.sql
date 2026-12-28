@@ -3,9 +3,9 @@
 --
 -- Included accounts (bcrypt cost 12, temporary local dev password: password123):
 --   1. csc_dan                | CSC Finance Head                | FINANCE_ADMIN
---   2. gender_club_collector  | Gender Club Fee Collector       | COUNCIL_COLLECTOR
---   3. csc_fee_collector      | CSC Fee Collector               | COUNCIL_COLLECTOR
---   4. venom_pub_collector    | Venom Publication Fee Collector | COUNCIL_COLLECTOR
+--   2. gender_club_collector  | Paolo Gregory Eubang            | COUNCIL_COLLECTOR
+--   3. csc_fee_collector      | Francis John Mirayalangkosaase  | COUNCIL_COLLECTOR
+--   4. venom_pub_collector    | Paolo Amensantos                | COUNCIL_COLLECTOR
 --
 -- Security note:
 --   - Rotate the temporary password immediately in any shared or production environment.
@@ -17,7 +17,7 @@
 INSERT INTO "officers" ("username", "full_name", "password_hash", "role", "is_active")
 VALUES
   ('csc_dan', 'CSC Finance Head', '$2b$12$KAy.Bu8IJJu/5WE5ngNub.5AqTyhEQ3mcmZVOjinvRrqpnpFf8IBi', 'FINANCE_ADMIN', true),
-  ('gender_club_collector', 'Gender Club Fee Collector', '$2b$12$9DTtkkgb0G./yDmVfwy2vOQTVQE3Xr0IPfczLhVYwkFXGaMAMJsPG', 'COUNCIL_COLLECTOR', true),
-  ('csc_fee_collector', 'CSC Fee Collector', '$2b$12$v2AHQn7VYobb1bR7PobV9ezu17.MhKPjZhzZBjFx3VIqbrxxSNqyq', 'COUNCIL_COLLECTOR', true),
-  ('venom_pub_collector', 'Venom Publication Fee Collector', '$2b$12$8VbPOZ6jKtFSvp8RX9EZ0ujYl7OyIMKy1HgXX3XNkzXIr6svi6N6a', 'COUNCIL_COLLECTOR', true)
+  ('gender_club_collector', 'Paolo Gregory Eubang', '$2b$12$9DTtkkgb0G./yDmVfwy2vOQTVQE3Xr0IPfczLhVYwkFXGaMAMJsPG', 'COUNCIL_COLLECTOR', true),
+  ('csc_fee_collector', 'Francis John Mirayalangkosaase', '$2b$12$v2AHQn7VYobb1bR7PobV9ezu17.MhKPjZhzZBjFx3VIqbrxxSNqyq', 'COUNCIL_COLLECTOR', true),
+  ('venom_pub_collector', 'Paolo Amensantos', '$2b$12$8VbPOZ6jKtFSvp8RX9EZ0ujYl7OyIMKy1HgXX3XNkzXIr6svi6N6a', 'COUNCIL_COLLECTOR', true)
 ON CONFLICT ("username") DO NOTHING;

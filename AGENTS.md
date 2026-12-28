@@ -10,7 +10,7 @@ These rules apply to all agents and contributors working in this repository.
 ## 2. Named Officer Accounts Only (No Generic or Regression Collectors)
 - Never create or leave generic/test collector accounts such as `"Regression Collector"` or `verify_rv*` users in the database.
 - All fee collections displayed in the Student Portal and Officer Desktop must be attributed to properly named officer accounts:
-  - `Gender Club Fee Collector` (`gender_club_collector`)
-  - `CSC Fee Collector` (`csc_fee_collector`)
-  - `Venom Publication Fee Collector` (`venom_pub_collector`)
+  - `Paolo Gregory Eubang` (`gender_club_collector` — Gender Club Fee)
+  - `Francis John Mirayalangkosaase` (`csc_fee_collector` — CSC Fee)
+  - `Paolo Amensantos` (`venom_pub_collector` — Venom Publication Fee)
 - Do not run regression/verification scripts (such as `scripts/verify-api.ps1`) against the live working database; use an isolated test database if automated API verification is ever needed.
