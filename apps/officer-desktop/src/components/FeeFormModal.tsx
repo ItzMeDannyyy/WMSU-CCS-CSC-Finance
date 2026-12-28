@@ -1,20 +1,27 @@
 import {
+  ACADEMIC_PERIODS,
   centavosToPesosString,
+  isAcademicPeriod,
   parsePesosToCentavos,
-  type CreateFeeRequest,
+  type AcademicPeriod,
+  type CreateFeeFormInput,
   type FeeCategoryRecord,
   type UpdateFeeRequest,
 } from "@csc/shared";
-import { AlertCircle, Info, Loader2, Plus, Save, X } from "lucide-react";
+import { AlertCircle, Info, Loader2, Pencil, Plus, Save, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiClientError } from "../api/client";
 
 interface FeeFormModalProps {
   mode: "create" | "edit";
   fee: FeeCategoryRecord | null;
-  defaultAcademicPeriod?: string;
+  defaultAcademicPeriod?: AcademicPeriod;
+  hasPasswordConfirmation?: boolean;
+  externalError?: string | null;
+  onRequirePasswordConfirm?: (input: CreateFeeFormInput) => void;
+  onClearExternalError?: () => void;
   onClose: () => void;
-  onCreate: (input: CreateFeeRequest) => Promise<void>;
+  onCreate: (input: CreateFeeFormInput) => Promise<void>;
   onUpdate: (id: string, input: UpdateFeeRequest) => Promise<void>;
 }
 
@@ -27,13 +34,17 @@ interface FieldErrors {
 export function FeeFormModal({
   mode,
   fee,
-  defaultAcademicPeriod = "",
+  defaultAcademicPeriod = "1st Sem",
+  hasPasswordConfirmation = false,
+  externalError = null,
+  onRequirePasswordConfirm,
+  onClearExternalError,
   onClose,
   onCreate,
   onUpdate,
 }: FeeFormModalProps) {
   const [name, setName] = useState(fee?.name ?? "");
-  const [academicPeriod, setAcademicPeriod] = useState(
+  const [academicPeriod, setAcademicPeriod] = useState<AcademicPeriod>(
     fee?.academicPeriod ?? defaultAcademicPeriod
   );
   const [amountInput, setAmountInput] = useState(
@@ -61,16 +72,16 @@ export function FeeFormModal({
 
     setFieldErrors({});
     setFormError(null);
+    onClearExternalError?.();
 
     const localErrors: FieldErrors = {};
     const trimmedName = name.trim();
-    const trimmedPeriod = academicPeriod.trim();
     const parsedCentavos = parsePesosToCentavos(amountInput);
 
     if (trimmedName.length === 0) {
       localErrors.name = "Fee name is required";
     }
-    if (mode === "create" && trimmedPeriod.length === 0) {
+    if (mode === "create" && !isAcademicPeriod(academicPeriod)) {
       localErrors.academicPeriod = "Academic period is required";
     }
     if (parsedCentavos === null) {
@@ -82,14 +93,22 @@ export function FeeFormModal({
       return;
     }
 
+    const createPayload: CreateFeeFormInput = {
+      name: trimmedName,
+      academicPeriod,
+      amountCentavos: parsedCentavos,
+    };
+
+    if (mode === "create" && !hasPasswordConfirmation) {
+      setFormError("Please confirm your Finance Head password to continue.");
+      onRequirePasswordConfirm?.(createPayload);
+      return;
+    }
+
     setIsPending(true);
     try {
       if (mode === "create") {
-        await onCreate({
-          name: trimmedName,
-          academicPeriod: trimmedPeriod,
-          amountCentavos: parsedCentavos,
-        });
+        await onCreate(createPayload);
       } else if (fee) {
         const payload: UpdateFeeRequest = {};
         if (trimmedName !== fee.name) payload.name = trimmedName;
@@ -105,6 +124,11 @@ export function FeeFormModal({
       onClose();
     } catch (err) {
       if (err instanceof ApiClientError) {
+        if (mode === "create" && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+          setFormError("Password confirmation expired or invalid. Please verify your password again.");
+          onRequirePasswordConfirm?.(createPayload);
+          return;
+        }
         if (err.code === "VALIDATION_ERROR" && err.details && err.details.length > 0) {
           const mapped: FieldErrors = {};
           for (const detail of err.details) {
@@ -129,32 +153,62 @@ export function FeeFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="fee-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isPending) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 id="fee-modal-title" className="text-base font-semibold text-slate-900">
-            {mode === "create" ? "Add Fee Category" : `Edit ${fee?.name ?? "Fee"}`}
-          </h2>
+      <div className="w-full max-w-md animate-[modal-in_140ms_ease-out] rounded-2xl border border-[#e2e7e4] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#e2e7e4] px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+              {mode === "create" ? (
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+              )}
+            </div>
+            <h2 id="fee-modal-title" className="text-base font-semibold text-[#101917]">
+              {mode === "create" ? "Add Fee Category" : `Edit ${fee?.name ?? "Fee"}`}
+            </h2>
+          </div>
           <button
             type="button"
             aria-label="Close modal"
             disabled={isPending}
             onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-50"
           >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="p-6 space-y-4">
-          {formError && (
+          {mode === "create" &&
+            (hasPasswordConfirmation ? (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
+                <ShieldCheck size={15} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                <span>Finance Head password verified</span>
+              </div>
+            ) : (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+              >
+                <AlertCircle size={15} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                <span>Password confirmation required before creating a fee</span>
+              </div>
+            ))}
+
+          {(formError ?? externalError) && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
             >
               <AlertCircle
                 size={16}
@@ -162,16 +216,16 @@ export function FeeFormModal({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{formError}</span>
+              <span>{formError ?? externalError}</span>
             </div>
           )}
 
           {mode === "edit" && (
-            <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            <div className="flex items-start gap-2 rounded-xl border border-[#e2e7e4] bg-[#f6f7f6] px-3.5 py-2.5 text-xs text-[#4a5854]">
               <Info
                 size={15}
                 strokeWidth={1.75}
-                className="mt-0.5 shrink-0 text-slate-500"
+                className="mt-0.5 shrink-0 text-emerald-700"
                 aria-hidden="true"
               />
               <span>
@@ -182,7 +236,7 @@ export function FeeFormModal({
           )}
 
           <div>
-            <label htmlFor="fee-name" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="fee-name" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Fee Name
             </label>
             <input
@@ -191,8 +245,9 @@ export function FeeFormModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.name)}
               placeholder="e.g. CCS Fee"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
             />
             {fieldErrors.name && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.name}</p>
@@ -200,18 +255,27 @@ export function FeeFormModal({
           </div>
 
           <div>
-            <label htmlFor="fee-period" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="fee-period" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Academic Period
             </label>
-            <input
+            <select
               id="fee-period"
-              type="text"
               value={academicPeriod}
-              onChange={(e) => setAcademicPeriod(e.target.value)}
+              onChange={(e) => {
+                if (isAcademicPeriod(e.target.value)) {
+                  setAcademicPeriod(e.target.value);
+                }
+              }}
               disabled={isPending || mode === "edit"}
-              placeholder="e.g. AY 2026-2027 1st Sem"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
-            />
+              aria-invalid={Boolean(fieldErrors.academicPeriod)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+            >
+              {ACADEMIC_PERIODS.map((period) => (
+                <option key={period} value={period}>
+                  {period}
+                </option>
+              ))}
+            </select>
             {fieldErrors.academicPeriod && (
               <p className="mt-1 text-xs font-medium text-rose-700">
                 {fieldErrors.academicPeriod}
@@ -220,11 +284,11 @@ export function FeeFormModal({
           </div>
 
           <div>
-            <label htmlFor="fee-amount" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="fee-amount" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Uniform Fixed Amount (PHP)
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-slate-500">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-semibold text-[#5e6d69]">
                 PHP
               </span>
               <input
@@ -234,8 +298,9 @@ export function FeeFormModal({
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
                 disabled={isPending}
+                aria-invalid={Boolean(fieldErrors.amount)}
                 placeholder="150.00"
-                className="w-full rounded-lg border border-slate-300 pl-12 pr-3 py-2 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+                className="w-full rounded-lg border border-slate-300 pl-12 pr-3 py-2.5 font-mono text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
               />
             </div>
             {fieldErrors.amount && (
@@ -248,14 +313,14 @@ export function FeeFormModal({
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:opacity-60"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isPending ? (
                 <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />

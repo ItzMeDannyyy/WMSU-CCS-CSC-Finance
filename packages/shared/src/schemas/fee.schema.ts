@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { academicPeriodSchema, type AcademicPeriod } from "./common.schema.js";
+
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim().length === 0) {
+    return undefined;
+  }
+  return value;
+}
 
 const MAX_FEE_CENTAVOS = 100_000_000;
 
@@ -8,19 +16,36 @@ export const createFeeSchema = z.object({
     .trim()
     .min(1, "Fee name is required")
     .max(120, "Fee name must be at most 120 characters"),
-  academicPeriod: z
-    .string()
-    .trim()
-    .min(1, "Academic period is required")
-    .max(64, "Academic period must be at most 64 characters"),
+  academicPeriod: academicPeriodSchema,
   amountCentavos: z
     .number()
     .int("Amount must be an integer number of centavos")
     .positive("Amount must be greater than PHP 0.00")
     .max(MAX_FEE_CENTAVOS, "Amount exceeds maximum allowed"),
+  confirmationToken: z
+    .string()
+    .trim()
+    .min(1, "Password confirmation is required before creating a fee category")
+    .max(128, "Invalid confirmation token")
+    .optional(),
 });
 
 export type CreateFeeRequest = z.infer<typeof createFeeSchema>;
+export type CreateFeeFormInput = Omit<CreateFeeRequest, "confirmationToken">;
+
+export const verifyFeeCreatePasswordSchema = z.object({
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(128, "Password must be at most 128 characters"),
+});
+
+export type VerifyFeeCreatePasswordRequest = z.infer<typeof verifyFeeCreatePasswordSchema>;
+
+export interface VerifyFeeCreatePasswordResponse {
+  confirmationToken: string;
+  expiresAtUtc: string;
+}
 
 export const updateFeeSchema = z
   .object({
@@ -45,12 +70,7 @@ export const updateFeeSchema = z
 export type UpdateFeeRequest = z.infer<typeof updateFeeSchema>;
 
 export const listFeesQuerySchema = z.object({
-  academicPeriod: z
-    .string()
-    .trim()
-    .max(64, "Academic period must be at most 64 characters")
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),
   includeInactive: z
     .enum(["true", "false"])
     .optional()
@@ -62,7 +82,7 @@ export type ListFeesQuery = z.infer<typeof listFeesQuerySchema>;
 export interface FeeCategoryRecord {
   id: string;
   name: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   amountCentavos: number;
   isActive: boolean;
   createdByOfficerId: string;
@@ -72,7 +92,7 @@ export interface FeeCategoryRecord {
 
 export interface ListFeesResponse {
   fees: FeeCategoryRecord[];
-  academicPeriods: string[];
+  academicPeriods: AcademicPeriod[];
 }
 
 export interface FeeResponse {

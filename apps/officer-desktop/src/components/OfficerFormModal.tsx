@@ -1,16 +1,19 @@
-import type {
-  CreateOfficerRequest,
-  OfficerRecord,
-  OfficerRole,
-  UpdateOfficerRequest,
+import {
+  formatPhp,
+  type CreateOfficerRequest,
+  type FeeCategoryRecord,
+  type OfficerRecord,
+  type OfficerRole,
+  type UpdateOfficerRequest,
 } from "@csc/shared";
-import { AlertCircle, Loader2, Save, UserPlus, X } from "lucide-react";
+import { AlertCircle, Info, Loader2, Pencil, Save, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiClientError } from "../api/client";
 
 interface OfficerFormModalProps {
   mode: "create" | "edit";
   officer: OfficerRecord | null;
+  feeCategories: FeeCategoryRecord[];
   isSelf: boolean;
   onClose: () => void;
   onCreate: (input: CreateOfficerRequest) => Promise<void>;
@@ -22,11 +25,13 @@ interface FieldErrors {
   fullName?: string;
   password?: string;
   role?: string;
+  assignedFeeCategoryId?: string;
 }
 
 export function OfficerFormModal({
   mode,
   officer,
+  feeCategories,
   isSelf,
   onClose,
   onCreate,
@@ -35,10 +40,17 @@ export function OfficerFormModal({
   const [username, setUsername] = useState(officer?.username ?? "");
   const [fullName, setFullName] = useState(officer?.fullName ?? "");
   const [role, setRole] = useState<OfficerRole>(officer?.role ?? "COUNCIL_COLLECTOR");
+  const [assignedFeeCategoryId, setAssignedFeeCategoryId] = useState(
+    officer?.assignedFeeCategoryId ?? ""
+  );
   const [password, setPassword] = useState("");
   const [isPending, setIsPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  const feeOptions = feeCategories.filter(
+    (fee) => fee.isActive || fee.id === officer?.assignedFeeCategoryId
+  );
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -75,6 +87,10 @@ export function OfficerFormModal({
     if (mode === "edit" && password.length > 0 && password.length < 8) {
       localErrors.password = "New password must be at least 8 characters";
     }
+    if (role === "COUNCIL_COLLECTOR" && !assignedFeeCategoryId) {
+      localErrors.assignedFeeCategoryId =
+        "Assigned fee category is required for Council Collector accounts";
+    }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
@@ -89,12 +105,24 @@ export function OfficerFormModal({
           fullName: trimmedFullName,
           password,
           role,
+          assignedFeeCategoryId:
+            role === "COUNCIL_COLLECTOR" ? assignedFeeCategoryId : null,
         });
       } else if (officer) {
         const payload: UpdateOfficerRequest = {};
         if (trimmedFullName !== officer.fullName) payload.fullName = trimmedFullName;
         if (role !== officer.role) payload.role = role;
         if (password.length > 0) payload.password = password;
+        if (role === "COUNCIL_COLLECTOR") {
+          if (
+            role !== officer.role ||
+            assignedFeeCategoryId !== (officer.assignedFeeCategoryId ?? "")
+          ) {
+            payload.assignedFeeCategoryId = assignedFeeCategoryId;
+          }
+        } else if (officer.role === "COUNCIL_COLLECTOR" && officer.assignedFeeCategoryId) {
+          payload.assignedFeeCategoryId = null;
+        }
 
         if (Object.keys(payload).length === 0) {
           setFormError("No changes detected. Update a field or enter a new password.");
@@ -113,6 +141,9 @@ export function OfficerFormModal({
             if (detail.field === "fullName") mapped.fullName = detail.issue;
             if (detail.field === "password") mapped.password = detail.issue;
             if (detail.field === "role") mapped.role = detail.issue;
+            if (detail.field === "assignedFeeCategoryId") {
+              mapped.assignedFeeCategoryId = detail.issue;
+            }
           }
           setFieldErrors(mapped);
           if (Object.keys(mapped).length === 0) {
@@ -131,22 +162,36 @@ export function OfficerFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="officer-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isPending) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 id="officer-modal-title" className="text-base font-semibold text-slate-900">
-            {mode === "create" ? "Add Officer Account" : `Edit @${officer?.username ?? ""}`}
-          </h2>
+      <div className="w-full max-w-md animate-[modal-in_140ms_ease-out] rounded-2xl border border-[#e2e7e4] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#e2e7e4] px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+              {mode === "create" ? (
+                <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+              )}
+            </div>
+            <h2 id="officer-modal-title" className="text-base font-semibold text-[#101917]">
+              {mode === "create" ? "Add Officer Account" : `Edit @${officer?.username ?? ""}`}
+            </h2>
+          </div>
           <button
             type="button"
             aria-label="Close modal"
             disabled={isPending}
             onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-50"
           >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -156,7 +201,7 @@ export function OfficerFormModal({
           {formError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
             >
               <AlertCircle
                 size={16}
@@ -172,7 +217,7 @@ export function OfficerFormModal({
             <div>
               <label
                 htmlFor="modal-username"
-                className="block text-sm font-medium text-slate-700 mb-1"
+                className="mb-1.5 block text-sm font-medium text-[#101917]"
               >
                 Username
               </label>
@@ -182,8 +227,9 @@ export function OfficerFormModal({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={isPending}
+                aria-invalid={Boolean(fieldErrors.username)}
                 placeholder="e.g. jdelacruz_csc"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
               />
               {fieldErrors.username && (
                 <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.username}</p>
@@ -194,7 +240,7 @@ export function OfficerFormModal({
           <div>
             <label
               htmlFor="modal-fullname"
-              className="block text-sm font-medium text-slate-700 mb-1"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               Full Name
             </label>
@@ -204,8 +250,9 @@ export function OfficerFormModal({
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.fullName)}
               placeholder="e.g. Maria Santos"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
             />
             {fieldErrors.fullName && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.fullName}</p>
@@ -213,7 +260,7 @@ export function OfficerFormModal({
           </div>
 
           <div>
-            <label htmlFor="modal-role" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="modal-role" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Assigned Role
             </label>
             <select
@@ -221,13 +268,14 @@ export function OfficerFormModal({
               value={role}
               onChange={(e) => setRole(e.target.value as OfficerRole)}
               disabled={isPending || isSelf}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+              aria-invalid={Boolean(fieldErrors.role)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
             >
               <option value="COUNCIL_COLLECTOR">Council Collector</option>
               <option value="FINANCE_ADMIN">Finance Admin</option>
             </select>
             {isSelf && (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#5e6d69]">
                 You cannot demote your own Finance Admin role.
               </p>
             )}
@@ -236,10 +284,60 @@ export function OfficerFormModal({
             )}
           </div>
 
+          {role === "COUNCIL_COLLECTOR" ? (
+            <div>
+              <label
+                htmlFor="modal-assigned-fee"
+                className="mb-1.5 block text-sm font-medium text-[#101917]"
+              >
+                Assigned Fee Category
+              </label>
+              <select
+                id="modal-assigned-fee"
+                value={assignedFeeCategoryId}
+                onChange={(e) => setAssignedFeeCategoryId(e.target.value)}
+                disabled={isPending}
+                aria-invalid={Boolean(fieldErrors.assignedFeeCategoryId)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              >
+                <option value="">Select fee category to collect...</option>
+                {feeOptions.map((fee) => (
+                  <option key={fee.id} value={fee.id}>
+                    {fee.name} — {fee.academicPeriod} ({formatPhp(fee.amountCentavos)})
+                    {fee.isActive ? "" : " (Inactive)"}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-[#5e6d69]">
+                This collector can only record payments for the selected fee category.
+              </p>
+              {feeOptions.length === 0 && (
+                <p className="mt-1 text-xs font-medium text-amber-800">
+                  No active fee categories available. Create a fee category first.
+                </p>
+              )}
+              {fieldErrors.assignedFeeCategoryId && (
+                <p className="mt-1 text-xs font-medium text-rose-700">
+                  {fieldErrors.assignedFeeCategoryId}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-xl border border-[#e2e7e4] bg-[#f6f7f6] px-3.5 py-2.5 text-xs text-[#4a5854]">
+              <Info
+                size={15}
+                strokeWidth={1.75}
+                className="mt-0.5 shrink-0 text-emerald-700"
+                aria-hidden="true"
+              />
+              <span>Finance Admins can manage and collect all fee categories.</span>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="modal-password"
-              className="block text-sm font-medium text-slate-700 mb-1"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               {mode === "create" ? "Initial Password" : "Reset Password (optional)"}
             </label>
@@ -249,13 +347,14 @@ export function OfficerFormModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.password)}
               placeholder={
                 mode === "create" ? "Minimum 8 characters" : "Leave blank to keep current password"
               }
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
             />
             {mode === "edit" && (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#5e6d69]">
                 Resetting a password immediately revokes this officer&apos;s active sessions.
               </p>
             )}
@@ -269,14 +368,14 @@ export function OfficerFormModal({
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:opacity-60"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isPending ? (
                 <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />

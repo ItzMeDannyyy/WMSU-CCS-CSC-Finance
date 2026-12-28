@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { academicPeriodSchema, type AcademicPeriod } from "./common.schema.js";
+
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim().length === 0) {
+    return undefined;
+  }
+  return value;
+}
 
 export const createStudentSchema = z.object({
   studentId: z
@@ -61,12 +69,7 @@ export const listStudentsQuerySchema = z.object({
     .max(120, "Search query must be at most 120 characters")
     .optional()
     .transform((value) => (value && value.length > 0 ? value : undefined)),
-  academicPeriod: z
-    .string()
-    .trim()
-    .max(64, "Academic period must be at most 64 characters")
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -85,7 +88,7 @@ export interface StudentRecord {
 export interface StudentFeeStatusItem {
   feeCategoryId: string;
   name: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   isActive: boolean;
   amountCentavos: number;
   status: "PAID" | "UNPAID";

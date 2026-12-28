@@ -8,7 +8,7 @@ import {
   type StudentSlipQuery,
   type StudentSlipResponse,
 } from "@csc/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { officers, payments, students } from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -35,9 +35,7 @@ export async function getStudentSlip(
 
   const conditions = [eq(payments.studentId, studentUuid), eq(payments.status, "PAID")];
   if (query.academicPeriod) {
-    conditions.push(
-      sql`lower(trim(${payments.academicPeriodSnapshot})) = lower(trim(${query.academicPeriod}))`
-    );
+    conditions.push(eq(payments.academicPeriodSnapshot, query.academicPeriod));
   }
   if (query.batchId) {
     conditions.push(eq(payments.batchId, query.batchId));

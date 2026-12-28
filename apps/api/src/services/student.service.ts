@@ -11,7 +11,7 @@ import {
   type StudentResponse,
   type UpdateStudentRequest,
 } from "@csc/shared";
-import { and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { auditLogs, feeCategories, officers, payments, students } from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -492,9 +492,7 @@ export async function listStudents(query: ListStudentsQuery): Promise<ListStuden
 
   const feeConditions = [eq(feeCategories.isActive, true)];
   if (query.academicPeriod) {
-    feeConditions.push(
-      sql`lower(trim(${feeCategories.academicPeriod})) = lower(trim(${query.academicPeriod}))`
-    );
+    feeConditions.push(eq(feeCategories.academicPeriod, query.academicPeriod));
   }
 
   const activeFees = await db
@@ -507,7 +505,7 @@ export async function listStudents(query: ListStudentsQuery): Promise<ListStuden
     })
     .from(feeCategories)
     .where(and(...feeConditions))
-    .orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name));
+    .orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name));
 
   const studentUuids = studentRows.map((row) => row.id);
   const paymentConditions = [
@@ -515,9 +513,7 @@ export async function listStudents(query: ListStudentsQuery): Promise<ListStuden
     inArray(payments.studentId, studentUuids),
   ];
   if (query.academicPeriod) {
-    paymentConditions.push(
-      sql`lower(trim(${payments.academicPeriodSnapshot})) = lower(trim(${query.academicPeriod}))`
-    );
+    paymentConditions.push(eq(payments.academicPeriodSnapshot, query.academicPeriod));
   }
 
   const paidRows = await db

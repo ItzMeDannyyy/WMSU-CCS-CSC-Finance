@@ -1,9 +1,11 @@
-import type {
-  PortalFeeStatusItem,
-  PortalLookupRequest,
-  PortalLookupResponse,
+import {
+  ACADEMIC_PERIODS,
+  type AcademicPeriod,
+  type PortalFeeStatusItem,
+  type PortalLookupRequest,
+  type PortalLookupResponse,
 } from "@csc/shared";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { feeCategories, officers, payments, students } from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -44,7 +46,7 @@ export async function lookupStudentStatus(
     })
     .from(feeCategories)
     .where(eq(feeCategories.isActive, true))
-    .orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name));
+    .orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name));
 
   // Strictly query PAID-only records; never read or return VOIDED rows or void_reason.
   const allPaidRows = await db
@@ -62,21 +64,20 @@ export async function lookupStudentStatus(
     .innerJoin(feeCategories, eq(payments.feeCategoryId, feeCategories.id))
     .innerJoin(officers, eq(payments.collectedByOfficerId, officers.id))
     .where(and(eq(payments.studentId, student.internalId), eq(payments.status, "PAID")))
-    .orderBy(desc(payments.academicPeriodSnapshot), asc(payments.feeNameSnapshot));
+    .orderBy(asc(payments.academicPeriodSnapshot), asc(payments.feeNameSnapshot));
 
-  const periodSet = new Set<string>();
+  const periodSet = new Set<AcademicPeriod>();
   for (const fee of allActiveFees) {
     periodSet.add(fee.academicPeriod);
   }
   for (const paid of allPaidRows) {
     periodSet.add(paid.academicPeriodSnapshot);
   }
-  const academicPeriods = Array.from(periodSet).sort((a, b) => b.localeCompare(a));
+  const academicPeriods = ACADEMIC_PERIODS.filter((p) => periodSet.has(p));
 
-  const targetPeriodNormalized = input.academicPeriod?.trim().toLowerCase() ?? null;
-  const matchesPeriod = (period: string): boolean => {
-    if (!targetPeriodNormalized) return true;
-    return period.trim().toLowerCase() === targetPeriodNormalized;
+  const matchesPeriod = (period: AcademicPeriod): boolean => {
+    if (!input.academicPeriod) return true;
+    return period === input.academicPeriod;
   };
 
   const filteredActiveFees = allActiveFees.filter((fee) => matchesPeriod(fee.academicPeriod));

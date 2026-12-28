@@ -49,9 +49,7 @@ function asAuditEventType(eventType: string): AuditEventType {
 export function buildPaymentFilterConditions(query: AuditSummaryQuery) {
   const conditions = [];
   if (query.academicPeriod) {
-    conditions.push(
-      sql`lower(trim(${payments.academicPeriodSnapshot})) = lower(trim(${query.academicPeriod}))`
-    );
+    conditions.push(eq(payments.academicPeriodSnapshot, query.academicPeriod));
   }
   if (query.from) {
     conditions.push(gte(payments.paidAt, new Date(`${query.from}T00:00:00.000+08:00`)));
@@ -100,9 +98,7 @@ export async function getAuditSummary(
 
   const feeConditions = [];
   if (query.academicPeriod) {
-    feeConditions.push(
-      sql`lower(trim(${feeCategories.academicPeriod})) = lower(trim(${query.academicPeriod}))`
-    );
+    feeConditions.push(eq(feeCategories.academicPeriod, query.academicPeriod));
   }
   if (query.feeCategoryId) {
     feeConditions.push(eq(feeCategories.id, query.feeCategoryId));
@@ -122,8 +118,8 @@ export async function getAuditSummary(
     feeConditions.length > 0
       ? await feeRowsBase
           .where(and(...feeConditions))
-          .orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name))
-      : await feeRowsBase.orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name));
+          .orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name))
+      : await feeRowsBase.orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name));
 
   const categories: AuditCategorySummary[] = [];
   let collectedCentavos = 0;

@@ -9,9 +9,10 @@ import type {
 import bcrypt from "bcryptjs";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { officerSessions, officers } from "../db/schema.js";
+import { feeCategories, officerFeeAssignments, officerSessions, officers } from "../db/schema.js";
 import { env } from "../env.js";
 import { AppError } from "../middleware/errorHandler.js";
+import { revokeFeeCreateTokensForSession } from "./feeConfirmation.service.js";
 
 const BCRYPT_COST = 12;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), BCRYPT_COST);
@@ -36,8 +37,13 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
       passwordHash: officers.passwordHash,
       role: officers.role,
       isActive: officers.isActive,
+      assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
+      assignedFeeCategoryName: feeCategories.name,
+      assignedFeeAcademicPeriod: feeCategories.academicPeriod,
     })
     .from(officers)
+    .leftJoin(officerFeeAssignments, eq(officerFeeAssignments.officerId, officers.id))
+    .leftJoin(feeCategories, eq(feeCategories.id, officerFeeAssignments.feeCategoryId))
     .where(eq(officers.username, input.username))
     .limit(1);
 
@@ -65,6 +71,9 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
       username: officer.username,
       fullName: officer.fullName,
       role: asOfficerRole(officer.role),
+      assignedFeeCategoryId: officer.assignedFeeCategoryId ?? null,
+      assignedFeeCategoryName: officer.assignedFeeCategoryName ?? null,
+      assignedFeeAcademicPeriod: officer.assignedFeeAcademicPeriod ?? null,
     },
   };
 }
@@ -87,9 +96,14 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       fullName: officers.fullName,
       role: officers.role,
       isActive: officers.isActive,
+      assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
+      assignedFeeCategoryName: feeCategories.name,
+      assignedFeeAcademicPeriod: feeCategories.academicPeriod,
     })
     .from(officerSessions)
     .innerJoin(officers, eq(officerSessions.officerId, officers.id))
+    .leftJoin(officerFeeAssignments, eq(officerFeeAssignments.officerId, officers.id))
+    .leftJoin(feeCategories, eq(feeCategories.id, officerFeeAssignments.feeCategoryId))
     .where(eq(officerSessions.tokenHash, tokenHash))
     .limit(1);
 
@@ -113,11 +127,15 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       fullName: row.fullName,
       role: asOfficerRole(row.role),
       isActive: row.isActive,
+      assignedFeeCategoryId: row.assignedFeeCategoryId ?? null,
+      assignedFeeCategoryName: row.assignedFeeCategoryName ?? null,
+      assignedFeeAcademicPeriod: row.assignedFeeAcademicPeriod ?? null,
     },
   };
 }
 
 export async function logoutSession(sessionId: string): Promise<LogoutResponse> {
+  revokeFeeCreateTokensForSession(sessionId);
   await db
     .update(officerSessions)
     .set({ revokedAt: new Date() })

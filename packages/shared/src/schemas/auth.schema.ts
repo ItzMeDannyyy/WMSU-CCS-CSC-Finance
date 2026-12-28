@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { OfficerRole } from "./common.schema.js";
+import type { AcademicPeriod, OfficerRole } from "./common.schema.js";
 
 export const loginRequestSchema = z.object({
   username: z
@@ -21,6 +21,9 @@ export interface LoginOfficer {
   username: string;
   fullName: string;
   role: OfficerRole;
+  assignedFeeCategoryId: string | null;
+  assignedFeeCategoryName: string | null;
+  assignedFeeAcademicPeriod: AcademicPeriod | null;
 }
 
 export interface AuthOfficer extends LoginOfficer {

@@ -1,10 +1,13 @@
 import {
+  ACADEMIC_PERIODS,
   formatPhp,
+  isAcademicPeriod,
+  type AcademicPeriod,
   type AuditOfficerSummary,
   type AuditSummaryResponse,
   type FeeCategoryRecord,
 } from "@csc/shared";
-import { AlertCircle, ClipboardCheck, Printer, RefreshCw } from "lucide-react";
+import { AlertCircle, ClipboardCheck, Printer, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiClientError, getAuditSummaryApi, listFeesApi } from "../api/client";
@@ -50,15 +53,29 @@ async function fetchAuditSummary(
   }
 }
 
+function getInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((p) => p.length > 0);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first) return "OF";
+  if (parts.length === 1 || !last) return first.slice(0, 2).toUpperCase();
+  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+}
+
 export function AuditPage() {
   const { officer } = useOfficerAuth();
   const isAdmin = officer?.role === "FINANCE_ADMIN";
 
-  const [academicPeriods, setAcademicPeriods] = useState<string[]>([]);
+  const [academicPeriods, setAcademicPeriods] = useState<AcademicPeriod[]>([
+    ...ACADEMIC_PERIODS,
+  ]);
   const [feeOptions, setFeeOptions] = useState<FeeCategoryRecord[]>([]);
   const [officerOptions, setOfficerOptions] = useState<AuditOfficerSummary[]>([]);
 
-  const [academicPeriod, setAcademicPeriod] = useState("");
+  const [academicPeriod, setAcademicPeriod] = useState<AcademicPeriod | "">("");
   const [feeCategoryId, setFeeCategoryId] = useState("");
   const [officerId, setOfficerId] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -74,6 +91,9 @@ export function AuditPage() {
   const validationError = dateRangeInvalid
     ? "Start date (from) must not be after end date (to)."
     : apiValidationError;
+  const hasActiveFilters = Boolean(
+    academicPeriod || feeCategoryId || officerId || fromDate || toDate
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -139,6 +159,16 @@ export function AuditPage() {
     setRefreshSignal((prev) => prev + 1);
   }, [dateRangeInvalid]);
 
+  function handleClearFilters() {
+    setIsLoading(true);
+    setApiValidationError(null);
+    setAcademicPeriod("");
+    setFeeCategoryId("");
+    setOfficerId("");
+    setFromDate("");
+    setToDate("");
+  }
+
   const slipParams = new URLSearchParams();
   if (academicPeriod) slipParams.set("academicPeriod", academicPeriod);
   if (feeCategoryId) slipParams.set("feeCategoryId", feeCategoryId);
@@ -151,23 +181,26 @@ export function AuditPage() {
     summary.totals.paidCount > 0 || summary.totals.voidedCount > 0;
 
   return (
-    <div className="max-w-6xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="max-w-6xl space-y-6 animate-[fade-up_160ms_ease-out]">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            Financial Reconciliation
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#101917]">
             Audit Ledger &amp; Logs
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#5e6d69]">
             Live exact-centavo collection reconciliation across individual fee categories and
-            collecting officers (dates filtered in Asia/Manila PHT).
+            collecting officers (Asia/Manila PHT).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleRefresh}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3.5 py-2 text-sm font-medium text-[#4a5854] shadow-2xs transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
           >
             <RefreshCw
               size={15}
@@ -180,7 +213,7 @@ export function AuditPage() {
           {isAdmin && (
             <Link
               to={`/slips/audit-summary${slipQuery ? `?${slipQuery}` : ""}`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
             >
               <Printer size={16} strokeWidth={2} aria-hidden="true" />
               <span>Audit Summary Slip</span>
@@ -189,118 +222,137 @@ export function AuditPage() {
         </div>
       </header>
 
-      <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
-        <div>
-          <label
-            htmlFor="audit-period"
-            className="mb-1 block text-xs font-medium text-slate-600"
-          >
-            Academic Period
-          </label>
-          <select
-            id="audit-period"
-            value={academicPeriod}
-            onChange={(e) => {
-              setIsLoading(true);
-              setAcademicPeriod(e.target.value);
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-          >
-            <option value="">All Periods</option>
-            {academicPeriods.map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
-          </select>
+      <section className="rounded-2xl border border-[#e2e7e4] bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5e6d69]">
+            Filters
+          </h2>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            >
+              <X size={13} strokeWidth={2} aria-hidden="true" />
+              <span>Clear Filters</span>
+            </button>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="audit-fee" className="mb-1 block text-xs font-medium text-slate-600">
-            Fee Category
-          </label>
-          <select
-            id="audit-fee"
-            value={feeCategoryId}
-            onChange={(e) => {
-              setIsLoading(true);
-              setFeeCategoryId(e.target.value);
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-          >
-            <option value="">All Fees</option>
-            {feeOptions.map((fee) => (
-              <option key={fee.id} value={fee.id}>
-                {fee.name} ({fee.academicPeriod})
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label
+              htmlFor="audit-period"
+              className="mb-1 block text-xs font-medium text-[#4a5854]"
+            >
+              Academic Period
+            </label>
+            <select
+              id="audit-period"
+              value={academicPeriod}
+              onChange={(e) => {
+                const next = e.target.value;
+                setIsLoading(true);
+                setAcademicPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
+              }}
+              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            >
+              <option value="">All Periods</option>
+              {academicPeriods.map((period) => (
+                <option key={period} value={period}>
+                  {period}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label
-            htmlFor="audit-officer"
-            className="mb-1 block text-xs font-medium text-slate-600"
-          >
-            Collecting Officer
-          </label>
-          <select
-            id="audit-officer"
-            value={officerId}
-            onChange={(e) => {
-              setIsLoading(true);
-              setOfficerId(e.target.value);
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-          >
-            <option value="">All Officers</option>
-            {officerOptions.map((item) => (
-              <option key={item.officerId} value={item.officerId}>
-                {item.fullName}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div>
+            <label htmlFor="audit-fee" className="mb-1 block text-xs font-medium text-[#4a5854]">
+              Fee Category
+            </label>
+            <select
+              id="audit-fee"
+              value={feeCategoryId}
+              onChange={(e) => {
+                setIsLoading(true);
+                setFeeCategoryId(e.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            >
+              <option value="">All Fees</option>
+              {feeOptions.map((fee) => (
+                <option key={fee.id} value={fee.id}>
+                  {fee.name} ({fee.academicPeriod})
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label htmlFor="audit-from" className="mb-1 block text-xs font-medium text-slate-600">
-            From Date (PHT)
-          </label>
-          <input
-            id="audit-from"
-            type="date"
-            value={fromDate}
-            onChange={(e) => {
-              setIsLoading(true);
-              setFromDate(e.target.value);
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-          />
-        </div>
+          <div>
+            <label
+              htmlFor="audit-officer"
+              className="mb-1 block text-xs font-medium text-[#4a5854]"
+            >
+              Collecting Officer
+            </label>
+            <select
+              id="audit-officer"
+              value={officerId}
+              onChange={(e) => {
+                setIsLoading(true);
+                setOfficerId(e.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            >
+              <option value="">All Officers</option>
+              {officerOptions.map((item) => (
+                <option key={item.officerId} value={item.officerId}>
+                  {item.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label htmlFor="audit-to" className="mb-1 block text-xs font-medium text-slate-600">
-            To Date (PHT)
-          </label>
-          <input
-            id="audit-to"
-            type="date"
-            value={toDate}
-            onChange={(e) => {
-              setIsLoading(true);
-              setToDate(e.target.value);
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-          />
+          <div>
+            <label htmlFor="audit-from" className="mb-1 block text-xs font-medium text-[#4a5854]">
+              From Date (PHT)
+            </label>
+            <input
+              id="audit-from"
+              type="date"
+              value={fromDate}
+              onChange={(e) => {
+                setIsLoading(true);
+                setFromDate(e.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 font-mono text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="audit-to" className="mb-1 block text-xs font-medium text-[#4a5854]">
+              To Date (PHT)
+            </label>
+            <input
+              id="audit-to"
+              type="date"
+              value={toDate}
+              onChange={(e) => {
+                setIsLoading(true);
+                setToDate(e.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 font-mono text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            />
+          </div>
         </div>
       </section>
 
       {validationError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
-          <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+          <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
           <span>{validationError}</span>
         </div>
       )}
@@ -308,16 +360,16 @@ export function AuditPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span>{loadError}</span>
           </div>
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
           >
             <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
             <span>Retry</span>
@@ -330,10 +382,10 @@ export function AuditPage() {
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="h-28 animate-pulse rounded-2xl border border-[#e2e7e4] bg-white p-5 shadow-xs"
             >
               <div className="h-3 w-28 rounded bg-slate-100" />
-              <div className="mt-3 h-7 w-24 rounded bg-slate-200" />
+              <div className="mt-4 h-7 w-24 rounded bg-slate-200" />
             </div>
           ))}
         </div>
@@ -344,32 +396,32 @@ export function AuditPage() {
           <CategorySummaryCards categories={summary.categories} totals={summary.totals} />
 
           {!hasCollections && (
-            <section className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center">
-              <ClipboardCheck
-                size={24}
-                strokeWidth={1.5}
-                className="mx-auto mb-2 text-slate-400"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-medium text-slate-800">
+            <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f1f4f2] text-[#5e6d69]">
+                <ClipboardCheck size={24} strokeWidth={1.5} aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-[#101917]">
                 No collections recorded for selected filters
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#5e6d69]">
                 Adjust the academic period, fee category, officer, or date range to view totals.
               </p>
             </section>
           )}
 
           {summary.officers.length > 0 && (
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-200 px-5 py-4">
-                <h2 className="text-base font-semibold text-slate-900">
+            <section className="overflow-hidden rounded-2xl border border-[#e2e7e4] bg-white shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e7e4] px-5 py-4">
+                <h2 className="text-base font-semibold tracking-tight text-[#101917]">
                   Per-Officer Collection Breakdown
                 </h2>
+                <span className="rounded-full border border-[#e2e7e4] bg-[#f1f4f2] px-2.5 py-0.5 font-mono text-xs font-medium text-[#4a5854]">
+                  {summary.officers.length} officer{summary.officers.length === 1 ? "" : "s"}
+                </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <thead className="border-b border-[#e2e7e4] bg-[#f6f7f6] text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
                     <tr>
                       <th className="px-5 py-3">Officer</th>
                       <th className="px-5 py-3">Role</th>
@@ -378,23 +430,37 @@ export function AuditPage() {
                       <th className="px-5 py-3 text-right">Voided</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-[#e2e7e4]">
                     {summary.officers.map((item) => (
-                      <tr key={item.officerId} className="hover:bg-slate-50/70">
-                        <td className="px-5 py-3 font-medium text-slate-900">{item.fullName}</td>
-                        <td className="px-5 py-3">
-                          <span className="inline-flex rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                      <tr key={item.officerId} className="transition hover:bg-[#f6f7f6]/70">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e2e7e4] bg-[#f1f4f2] text-[11px] font-semibold text-[#101917]">
+                              {getInitials(item.fullName)}
+                            </div>
+                            <span className="font-medium text-[#101917]">{item.fullName}</span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${
+                              item.role === "FINANCE_ADMIN"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-[#e2e7e4] bg-[#f1f4f2] text-[#4a5854]"
+                            }`}
+                          >
                             {item.role === "FINANCE_ADMIN" ? "Finance Admin" : "Collector"}
                           </span>
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-slate-800">
+                        <td className="px-5 py-3.5 text-right font-mono text-[#101917]">
                           {item.paidCount}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono font-semibold text-emerald-800">
+                        <td className="px-5 py-3.5 text-right font-mono font-semibold text-emerald-800">
                           {formatPhp(item.collectedCentavos)}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-rose-700">
-                          {item.voidedCount} ({formatPhp(item.voidedCentavos)})
+                        <td className="px-5 py-3.5 text-right font-mono text-rose-700 whitespace-nowrap">
+                          {item.voidedCount}{" "}
+                          <span className="text-xs">({formatPhp(item.voidedCentavos)})</span>
                         </td>
                       </tr>
                     ))}

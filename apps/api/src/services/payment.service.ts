@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {
   getManilaYear,
+  type AcademicPeriod,
   type CreatePaymentsRequest,
   type CreatePaymentsResponse,
   type PaymentRecord,
@@ -10,7 +11,14 @@ import {
 } from "@csc/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { auditLogs, feeCategories, payments, students } from "../db/schema.js";
+import {
+  auditLogs,
+  feeCategories,
+  officerFeeAssignments,
+  officers,
+  payments,
+  students,
+} from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
 
 interface PaymentRow {
@@ -20,7 +28,7 @@ interface PaymentRow {
   studentId: string;
   feeCategoryId: string;
   feeNameSnapshot: string;
-  academicPeriodSnapshot: string;
+  academicPeriodSnapshot: AcademicPeriod;
   amountCentavos: number;
   status: string;
   collectedByOfficerId: string;
@@ -61,6 +69,42 @@ export async function recordPayments(
   actorOfficerId: string
 ): Promise<CreatePaymentsResponse> {
   return db.transaction(async (tx) => {
+    const [actor] = await tx
+      .select({
+        id: officers.id,
+        role: officers.role,
+        isActive: officers.isActive,
+        assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
+      })
+      .from(officers)
+      .leftJoin(officerFeeAssignments, eq(officerFeeAssignments.officerId, officers.id))
+      .where(eq(officers.id, actorOfficerId))
+      .limit(1);
+
+    if (!actor || !actor.isActive) {
+      throw new AppError(401, "ACCOUNT_DEACTIVATED", "Officer account has been deactivated");
+    }
+
+    if (actor.role === "COUNCIL_COLLECTOR") {
+      if (!actor.assignedFeeCategoryId) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Your Council Collector account has no assigned fee category. Contact a Finance Admin."
+        );
+      }
+      const hasUnauthorizedFee = input.feeCategoryIds.some(
+        (feeId) => feeId !== actor.assignedFeeCategoryId
+      );
+      if (hasUnauthorizedFee) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "You are only authorized to collect payments for your assigned fee category."
+        );
+      }
+    }
+
     const [student] = await tx
       .select({
         id: students.id,

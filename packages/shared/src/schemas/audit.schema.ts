@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
+  academicPeriodSchema,
   auditEventTypeSchema,
   manilaDateSchema,
   uuidSchema,
+  type AcademicPeriod,
   type AuditEventType,
   type OfficerRole,
 } from "./common.schema.js";
@@ -16,10 +18,7 @@ function emptyToUndefined(value: unknown): unknown {
 
 export const auditSummaryQuerySchema = z
   .object({
-    academicPeriod: z.preprocess(
-      emptyToUndefined,
-      z.string().trim().max(64, "Academic period must be at most 64 characters").optional()
-    ),
+    academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),
     from: z.preprocess(emptyToUndefined, manilaDateSchema.optional()),
     to: z.preprocess(emptyToUndefined, manilaDateSchema.optional()),
     feeCategoryId: z.preprocess(emptyToUndefined, uuidSchema.optional()),
@@ -51,7 +50,7 @@ export type AuditLogsQuery = z.infer<typeof auditLogsQuerySchema>;
 export interface AuditCategorySummary {
   feeCategoryId: string;
   name: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   isActive: boolean;
   amountCentavos: number;
   paidCount: number;

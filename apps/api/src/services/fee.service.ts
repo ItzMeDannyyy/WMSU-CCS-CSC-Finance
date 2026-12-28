@@ -1,12 +1,14 @@
-import type {
-  CreateFeeRequest,
-  FeeCategoryRecord,
-  FeeResponse,
-  ListFeesQuery,
-  ListFeesResponse,
-  UpdateFeeRequest,
+import {
+  ACADEMIC_PERIODS,
+  type AcademicPeriod,
+  type CreateFeeRequest,
+  type FeeCategoryRecord,
+  type FeeResponse,
+  type ListFeesQuery,
+  type ListFeesResponse,
+  type UpdateFeeRequest,
 } from "@csc/shared";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { auditLogs, feeCategories } from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -14,7 +16,7 @@ import { AppError } from "../middleware/errorHandler.js";
 interface FeeRow {
   id: string;
   name: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   amountCentavos: number;
   isActive: boolean;
   createdByOfficerId: string;
@@ -36,16 +38,9 @@ function toFeeRecord(row: FeeRow): FeeCategoryRecord {
 }
 
 export async function listFees(query: ListFeesQuery): Promise<ListFeesResponse> {
-  const periodRows = await db
-    .selectDistinct({ academicPeriod: feeCategories.academicPeriod })
-    .from(feeCategories)
-    .orderBy(desc(feeCategories.academicPeriod));
-
   const conditions = [];
   if (query.academicPeriod) {
-    conditions.push(
-      sql`lower(trim(${feeCategories.academicPeriod})) = lower(trim(${query.academicPeriod}))`
-    );
+    conditions.push(eq(feeCategories.academicPeriod, query.academicPeriod));
   }
   if (!query.includeInactive) {
     conditions.push(eq(feeCategories.isActive, true));
@@ -68,12 +63,12 @@ export async function listFees(query: ListFeesQuery): Promise<ListFeesResponse> 
     conditions.length > 0
       ? await baseQuery
           .where(and(...conditions))
-          .orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name))
-      : await baseQuery.orderBy(desc(feeCategories.academicPeriod), asc(feeCategories.name));
+          .orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name))
+      : await baseQuery.orderBy(asc(feeCategories.academicPeriod), asc(feeCategories.name));
 
   return {
     fees: rows.map(toFeeRecord),
-    academicPeriods: periodRows.map((row) => row.academicPeriod),
+    academicPeriods: [...ACADEMIC_PERIODS],
   };
 }
 
@@ -88,7 +83,7 @@ export async function createFee(
       .where(
         and(
           sql`lower(trim(${feeCategories.name})) = lower(trim(${input.name}))`,
-          sql`lower(trim(${feeCategories.academicPeriod})) = lower(trim(${input.academicPeriod}))`
+          eq(feeCategories.academicPeriod, input.academicPeriod)
         )
       )
       .limit(1);
@@ -175,7 +170,7 @@ export async function updateFee(
           and(
             ne(feeCategories.id, feeId),
             sql`lower(trim(${feeCategories.name})) = lower(trim(${input.name}))`,
-            sql`lower(trim(${feeCategories.academicPeriod})) = lower(trim(${target.academicPeriod}))`
+            eq(feeCategories.academicPeriod, target.academicPeriod)
           )
         )
         .limit(1);

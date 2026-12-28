@@ -1,9 +1,13 @@
 import {
+  ACADEMIC_PERIODS,
   formatManilaDateTime,
   formatPhp,
-  type CreateFeeRequest,
+  isAcademicPeriod,
+  type AcademicPeriod,
+  type CreateFeeFormInput,
   type FeeCategoryRecord,
   type UpdateFeeRequest,
+  type VerifyFeeCreatePasswordResponse,
 } from "@csc/shared";
 import {
   AlertCircle,
@@ -19,9 +23,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { ApiClientError, createFeeApi, listFeesApi, updateFeeApi } from "../api/client";
 import { FeeFormModal } from "../components/FeeFormModal";
+import { PasswordConfirmModal } from "../components/PasswordConfirmModal";
+import { useOfficerAuth } from "../hooks/useOfficerAuth";
 
 type LoadResult =
-  | { ok: true; fees: FeeCategoryRecord[]; academicPeriods: string[] }
+  | { ok: true; fees: FeeCategoryRecord[]; academicPeriods: AcademicPeriod[] }
   | { ok: false; aborted: boolean; message: string };
 
 async function fetchFees(
@@ -55,9 +61,14 @@ async function fetchFees(
 }
 
 export function FeesPage() {
+  const { officer } = useOfficerAuth();
+  const isFinanceAdmin = officer?.role === "FINANCE_ADMIN";
+
   const [fees, setFees] = useState<FeeCategoryRecord[]>([]);
-  const [academicPeriods, setAcademicPeriods] = useState<string[]>([]);
-  const [selectedPeriod, setSelectedPeriod] = useState("");
+  const [academicPeriods, setAcademicPeriods] = useState<AcademicPeriod[]>([
+    ...ACADEMIC_PERIODS,
+  ]);
+  const [selectedPeriod, setSelectedPeriod] = useState<AcademicPeriod | "">("");
   const [includeInactive, setIncludeInactive] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -66,6 +77,37 @@ export function FeesPage() {
   const [modalState, setModalState] = useState<
     { mode: "create"; fee: null } | { mode: "edit"; fee: FeeCategoryRecord } | null
   >(null);
+  const [feeCreateConfirmation, setFeeCreateConfirmation] = useState<{
+    token: string;
+    expiresAtMs: number;
+  } | null>(null);
+  const [passwordGate, setPasswordGate] = useState<
+    | { reason: "open-create" }
+    | { reason: "submit-guardrail"; pendingInput: CreateFeeFormInput }
+    | null
+  >(null);
+  const [createModalError, setCreateModalError] = useState<string | null>(null);
+
+  const hasValidCreateConfirmation = Boolean(
+    feeCreateConfirmation && feeCreateConfirmation.token.trim().length > 0
+  );
+
+  useEffect(() => {
+    if (!feeCreateConfirmation) return;
+    const remainingMs = feeCreateConfirmation.expiresAtMs - Date.now();
+    if (remainingMs <= 0) {
+      const clearNow = window.setTimeout(() => setFeeCreateConfirmation(null), 0);
+      return () => {
+        window.clearTimeout(clearNow);
+      };
+    }
+    const timer = window.setTimeout(() => {
+      setFeeCreateConfirmation(null);
+    }, remainingMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [feeCreateConfirmation]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,10 +140,95 @@ export function FeesPage() {
     setIsLoading(false);
   }, [selectedPeriod, includeInactive]);
 
-  async function handleCreate(input: CreateFeeRequest) {
-    await createFeeApi(input);
-    setActionError(null);
-    await refresh();
+  function handleRequestCreateFee() {
+    if (!isFinanceAdmin) return;
+    setFeeCreateConfirmation(null);
+    setCreateModalError(null);
+    setPasswordGate({ reason: "open-create" });
+  }
+
+  function handleCloseModal() {
+    setModalState(null);
+    setFeeCreateConfirmation(null);
+    setCreateModalError(null);
+    setPasswordGate((prev) => (prev?.reason === "submit-guardrail" ? null : prev));
+  }
+
+  function handleRequirePasswordConfirm(pendingInput: CreateFeeFormInput) {
+    setFeeCreateConfirmation(null);
+    setPasswordGate({ reason: "submit-guardrail", pendingInput });
+  }
+
+  async function handleCreate(input: CreateFeeFormInput) {
+    const token =
+      feeCreateConfirmation &&
+      feeCreateConfirmation.token.trim().length > 0 &&
+      Date.now() < feeCreateConfirmation.expiresAtMs
+        ? feeCreateConfirmation.token
+        : null;
+
+    if (!token) {
+      handleRequirePasswordConfirm(input);
+      throw new ApiClientError(
+        403,
+        "PASSWORD_CONFIRMATION_REQUIRED",
+        "Finance Head password confirmation is required before creating a fee category."
+      );
+    }
+
+    try {
+      await createFeeApi({ ...input, confirmationToken: token });
+      setFeeCreateConfirmation(null);
+      setCreateModalError(null);
+      setActionError(null);
+      await refresh();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+        handleRequirePasswordConfirm(input);
+      }
+      throw err;
+    }
+  }
+
+  async function handlePasswordConfirmed(confirmation: VerifyFeeCreatePasswordResponse) {
+    const nextConfirmation = {
+      token: confirmation.confirmationToken,
+      expiresAtMs: Date.parse(confirmation.expiresAtUtc),
+    };
+    const activeGate = passwordGate;
+
+    if (!activeGate || activeGate.reason === "open-create") {
+      setFeeCreateConfirmation(nextConfirmation);
+      setCreateModalError(null);
+      setPasswordGate(null);
+      setModalState({ mode: "create", fee: null });
+      return;
+    }
+
+    setFeeCreateConfirmation(nextConfirmation);
+    try {
+      await createFeeApi({
+        ...activeGate.pendingInput,
+        confirmationToken: nextConfirmation.token,
+      });
+      setFeeCreateConfirmation(null);
+      setCreateModalError(null);
+      setActionError(null);
+      setPasswordGate(null);
+      setModalState(null);
+      await refresh();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+        setFeeCreateConfirmation(null);
+        throw err;
+      }
+      setPasswordGate(null);
+      setCreateModalError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Unable to create fee category. Please retry."
+      );
+    }
   }
 
   async function handleUpdate(id: string, input: UpdateFeeRequest) {
@@ -128,23 +255,26 @@ export function FeesPage() {
   }
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="max-w-5xl space-y-6 animate-[fade-up_160ms_ease-out]">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            Fee Configuration
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#101917]">
             Fee Categories
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#5e6d69]">
             Configure independent uniform fixed-amount fee fields (e.g., CCS Fee, Gender Club
             Fee, Venom Publication Fee) for each academic period.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3.5 py-2 text-sm font-medium text-[#4a5854] shadow-2xs transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
           >
             <RefreshCw
               size={15}
@@ -154,30 +284,36 @@ export function FeesPage() {
             />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setModalState({ mode: "create", fee: null })}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1"
-          >
-            <Plus size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Add Fee Category</span>
-          </button>
+          {isFinanceAdmin && (
+            <button
+              type="button"
+              onClick={handleRequestCreateFee}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
+            >
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              <span>Add Fee Category</span>
+            </button>
+          )}
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e7e4] bg-white px-4 py-3.5 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor="period-filter" className="text-xs font-medium uppercase tracking-wider text-slate-500">
+          <label
+            htmlFor="period-filter"
+            className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5e6d69]"
+          >
             Academic Period
           </label>
           <select
             id="period-filter"
             value={selectedPeriod}
             onChange={(e) => {
+              const next = e.target.value;
               setIsLoading(true);
-              setSelectedPeriod(e.target.value);
+              setSelectedPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            className="rounded-lg border border-slate-300/90 bg-white px-3 py-1.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
           >
             <option value="">All Academic Periods</option>
             {academicPeriods.map((period) => (
@@ -188,7 +324,7 @@ export function FeesPage() {
           </select>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#e2e7e4] bg-[#f6f7f6] px-3 py-1.5 text-xs font-medium text-[#4a5854] transition hover:bg-[#edf1ee]">
           <input
             type="checkbox"
             checked={includeInactive}
@@ -196,7 +332,7 @@ export function FeesPage() {
               setIsLoading(true);
               setIncludeInactive(e.target.checked);
             }}
-            className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
+            className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700 focus:ring-emerald-700"
           />
           <span>Show inactive fees</span>
         </label>
@@ -205,16 +341,16 @@ export function FeesPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span>{loadError}</span>
           </div>
           <button
             type="button"
             onClick={() => void refresh()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
           >
             <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
             <span>Retry</span>
@@ -225,17 +361,17 @@ export function FeesPage() {
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
           <button
             type="button"
             aria-label="Dismiss error"
             onClick={() => setActionError(null)}
-            className="rounded p-1 text-amber-800 hover:bg-amber-100"
+            className="rounded p-1 text-amber-800 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-700"
           >
             <X size={15} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -247,14 +383,14 @@ export function FeesPage() {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="animate-pulse rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="animate-pulse rounded-2xl border border-[#e2e7e4] bg-white p-5 shadow-xs"
             >
-              <div className="h-5 w-32 rounded bg-slate-200" />
-              <div className="mt-2 h-3.5 w-28 rounded bg-slate-100" />
-              <div className="mt-5 h-7 w-24 rounded bg-slate-200" />
-              <div className="mt-5 flex gap-2">
-                <div className="h-8 w-20 rounded bg-slate-100" />
-                <div className="h-8 w-24 rounded bg-slate-100" />
+              <div className="h-3 w-28 rounded bg-slate-100" />
+              <div className="mt-2 h-5 w-36 rounded bg-slate-200" />
+              <div className="mt-5 h-8 w-24 rounded bg-slate-200" />
+              <div className="mt-5 flex gap-2 border-t border-slate-100 pt-4">
+                <div className="h-8 flex-1 rounded-lg bg-slate-100" />
+                <div className="h-8 flex-1 rounded-lg bg-slate-100" />
               </div>
             </div>
           ))}
@@ -262,24 +398,26 @@ export function FeesPage() {
       )}
 
       {!isLoading && !loadError && fees.length === 0 && (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-            <Tags size={22} strokeWidth={1.5} aria-hidden="true" />
+        <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f1f4f2] text-[#5e6d69]">
+            <Tags size={24} strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-[#101917]">
             No fee categories configured — create your first fee
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#5e6d69]">
             Add distinct college fees so collectors can mark each category paid independently.
           </p>
-          <button
-            type="button"
-            onClick={() => setModalState({ mode: "create", fee: null })}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            <Plus size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Create Fee Category</span>
-          </button>
+          {isFinanceAdmin && (
+            <button
+              type="button"
+              onClick={handleRequestCreateFee}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
+            >
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              <span>Create Fee Category</span>
+            </button>
+          )}
         </section>
       )}
 
@@ -290,41 +428,53 @@ export function FeesPage() {
             return (
               <article
                 key={fee.id}
-                className={`flex flex-col justify-between rounded-xl border bg-white p-5 shadow-sm transition ${
-                  fee.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50/70 opacity-85"
+                className={`flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition ${
+                  fee.isActive
+                    ? "border-[#e2e7e4] bg-white hover:border-slate-300"
+                    : "border-dashed border-slate-300 bg-[#f4f6f5]"
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-base font-semibold text-slate-900 leading-snug">
-                      {fee.name}
-                    </h2>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#5e6d69]">
+                        {fee.academicPeriod}
+                      </p>
+                      <h2 className="mt-0.5 text-base font-semibold leading-snug text-[#101917]">
+                        {fee.name}
+                      </h2>
+                    </div>
                     <span
-                      className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-medium ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                         fee.isActive
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                          : "border-slate-300 bg-slate-100 text-slate-600"
+                          : "border-slate-300 bg-white text-slate-600"
                       }`}
                     >
-                      {fee.isActive ? "Active" : "Inactive"}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          fee.isActive ? "bg-emerald-600" : "bg-slate-400"
+                        }`}
+                      />
+                      <span>{fee.isActive ? "Active" : "Inactive"}</span>
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">{fee.academicPeriod}</p>
 
-                  <p className="mt-4 font-mono text-2xl font-semibold tracking-tight text-slate-900">
+                  <p className="mt-5 font-mono text-2xl font-bold tracking-tight text-[#101917]">
                     {formatPhp(fee.amountCentavos)}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 font-mono text-[11px] text-[#5e6d69]">
                     Updated (PHT): {formatManilaDateTime(fee.updatedAtUtc)}
                   </p>
                 </div>
 
-                <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
+                <div className="mt-5 flex items-center gap-2 border-t border-[#e2e7e4] pt-4">
                   <button
                     type="button"
                     onClick={() => setModalState({ mode: "edit", fee })}
                     disabled={isToggling}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:opacity-50"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3 py-1.5 text-xs font-medium text-[#4a5854] transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-50"
                   >
                     <Pencil size={13} strokeWidth={2} aria-hidden="true" />
                     <span>Edit</span>
@@ -333,7 +483,7 @@ export function FeesPage() {
                     type="button"
                     onClick={() => void handleToggleActive(fee)}
                     disabled={isToggling}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                       fee.isActive
                         ? "border-amber-200 bg-white text-amber-800 hover:bg-amber-50 focus:ring-amber-700"
                         : "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 focus:ring-emerald-700"
@@ -364,10 +514,27 @@ export function FeesPage() {
         <FeeFormModal
           mode={modalState.mode}
           fee={modalState.fee}
-          defaultAcademicPeriod={selectedPeriod || academicPeriods[0] || ""}
-          onClose={() => setModalState(null)}
+          defaultAcademicPeriod={selectedPeriod || "1st Sem"}
+          hasPasswordConfirmation={
+            modalState.mode === "create" ? hasValidCreateConfirmation : undefined
+          }
+          externalError={modalState.mode === "create" ? createModalError : null}
+          onRequirePasswordConfirm={
+            modalState.mode === "create" ? handleRequirePasswordConfirm : undefined
+          }
+          onClearExternalError={() => setCreateModalError(null)}
+          onClose={handleCloseModal}
           onCreate={handleCreate}
           onUpdate={handleUpdate}
+        />
+      )}
+
+      {passwordGate && (
+        <PasswordConfirmModal
+          officerUsername={officer?.username}
+          isGuardrailRetry={passwordGate.reason === "submit-guardrail"}
+          onCancel={() => setPasswordGate(null)}
+          onConfirmed={handlePasswordConfirmed}
         />
       )}
     </div>

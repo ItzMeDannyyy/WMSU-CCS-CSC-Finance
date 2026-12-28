@@ -94,24 +94,30 @@ export function SlipPrintPage({ mode }: SlipPrintPageProps) {
 
   const backTo = mode === "student" ? "/collect" : "/audit";
   const backLabel = mode === "student" ? "Back to Collection" : "Back to Audit Ledger";
+  const maxWidthClass = mode === "student" ? "max-w-3xl" : "max-w-4xl";
 
   return (
-    <div className="space-y-5">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 print:hidden">
+    <div className="space-y-5 animate-[fade-up_160ms_ease-out]">
+      <div
+        className={`mx-auto flex ${maxWidthClass} flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e7e4] bg-white px-4 py-3 shadow-xs print:hidden`}
+      >
         <Link
           to={backTo}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm font-medium text-[#4a5854] transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700"
         >
           <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           <span>{backLabel}</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden sm:inline text-xs text-[#5e6d69] mr-1">
+            Print-ready document
+          </span>
           <button
             type="button"
             onClick={() => void handleRetry()}
             disabled={state.kind === "loading"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-60"
           >
             <RefreshCw
               size={15}
@@ -125,7 +131,7 @@ export function SlipPrintPage({ mode }: SlipPrintPageProps) {
             type="button"
             disabled={state.kind !== "student" && state.kind !== "audit"}
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Printer size={16} strokeWidth={2} aria-hidden="true" />
             <span>Print / Save PDF</span>
@@ -134,26 +140,41 @@ export function SlipPrintPage({ mode }: SlipPrintPageProps) {
       </div>
 
       {state.kind === "loading" && (
-        <div className="mx-auto max-w-3xl animate-pulse rounded-xl border border-slate-200 bg-white p-8 shadow-sm space-y-4">
-          <div className="h-10 w-64 rounded bg-slate-200" />
-          <div className="h-16 w-full rounded bg-slate-100" />
-          <div className="h-32 w-full rounded bg-slate-100" />
+        <div
+          className={`mx-auto ${maxWidthClass} animate-pulse rounded-2xl border border-[#e2e7e4] bg-white p-8 sm:p-10 shadow-md space-y-5`}
+        >
+          <div className="flex items-start justify-between border-b-2 border-slate-200 pb-5">
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-12 rounded-xl bg-slate-200" />
+              <div className="space-y-2">
+                <div className="h-3 w-40 rounded bg-slate-100" />
+                <div className="h-5 w-56 rounded bg-slate-200" />
+              </div>
+            </div>
+            <div className="h-8 w-32 rounded bg-slate-100" />
+          </div>
+          <div className="h-20 w-full rounded-xl bg-[#f6f7f6]" />
+          <div className="space-y-3">
+            <div className="h-8 w-full rounded bg-slate-100" />
+            <div className="h-8 w-full rounded bg-slate-100" />
+            <div className="h-8 w-full rounded bg-slate-100" />
+          </div>
         </div>
       )}
 
       {state.kind === "error" && (
         <div
           role="alert"
-          className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800"
+          className={`mx-auto flex ${maxWidthClass} flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800`}
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span>{state.message}</span>
           </div>
           <button
             type="button"
             onClick={() => void handleRetry()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
           >
             <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
             <span>Retry</span>

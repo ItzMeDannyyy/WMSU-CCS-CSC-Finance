@@ -1,9 +1,11 @@
 import {
   AlertCircle,
+  ClipboardCheck,
   Eye,
   EyeOff,
   Loader2,
   LogIn,
+  ReceiptText,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -94,166 +96,247 @@ export function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-md space-y-4">
-        {networkError && (
-          <div
-            role="alert"
-            className="flex items-start justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
-            <div className="flex items-start gap-2">
-              <AlertCircle
-                size={18}
-                strokeWidth={1.75}
-                className="mt-0.5 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{networkError}</span>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss network error"
-              onClick={() => setNetworkError(null)}
-              className="rounded p-0.5 text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
-            >
-              <X size={15} strokeWidth={2} aria-hidden="true" />
-            </button>
+    <div className="min-h-screen grid lg:grid-cols-12 bg-[#f6f7f6] text-[#101917]">
+      <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#0e1b18] p-10 xl:p-14 text-white border-r border-[#1e332d]">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-600/20 text-emerald-300">
+            <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
           </div>
-        )}
+          <div>
+            <p className="text-sm font-semibold tracking-tight text-white">WMSU-CCS CSC</p>
+            <p className="text-xs text-emerald-100/60">Finance &amp; Fee Audit System</p>
+          </div>
+        </div>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="flex items-center gap-3 mb-7">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white">
-              <ShieldCheck size={22} strokeWidth={1.9} aria-hidden="true" />
+        <div className="space-y-8 max-w-md">
+          <div className="space-y-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300/80">
+              Officer Desktop Workspace
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight leading-tight text-white">
+              Exact-centavo fee collection &amp; transparent council auditing.
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300/85">
+              Purpose-built for College of Computing Studies Student Council treasurers and
+              authorized collectors.
+            </p>
+          </div>
+
+          <ul className="space-y-4">
+            <li className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+                <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-white">Role-scoped access</p>
+                <p className="text-xs text-slate-400">
+                  Separate Collector and Finance Admin privileges with instant session revocation.
+                </p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+                <ReceiptText size={16} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-white">Sequential control slips</p>
+                <p className="text-xs text-slate-400">
+                  System-generated control numbers and frozen fee snapshots on every payment.
+                </p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+                <ClipboardCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-white">Append-only audit trail</p>
+                <p className="text-xs text-slate-400">
+                  Non-destructive voiding and live per-fee, per-officer reconciliation.
+                </p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <p className="text-xs text-slate-400/80">
+          Western Mindanao State University · College of Computing Studies
+        </p>
+      </aside>
+
+      <main className="lg:col-span-7 flex items-center justify-center p-5 sm:p-10">
+        <div className="w-full max-w-md space-y-5 animate-[fade-up_180ms_ease-out]">
+          <div className="flex items-center gap-3 lg:hidden">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0e1b18] text-emerald-300">
+              <ShieldCheck size={20} strokeWidth={1.9} aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+              <p className="text-base font-semibold tracking-tight text-[#101917]">
                 WMSU-CCS CSC Finance
-              </h1>
-              <p className="text-sm text-slate-600">Officer Desktop Sign-In</p>
+              </p>
+              <p className="text-xs text-[#5e6d69]">Officer Desktop Sign-In</p>
             </div>
           </div>
 
-          {authNotice && (
+          {networkError && (
             <div
-              role="status"
-              className="mb-5 flex items-start justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
+              role="alert"
+              className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
             >
-              <span>{authNotice}</span>
+              <div className="flex items-start gap-2">
+                <AlertCircle
+                  size={18}
+                  strokeWidth={1.75}
+                  className="mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{networkError}</span>
+              </div>
               <button
                 type="button"
-                aria-label="Dismiss notice"
-                onClick={clearNotice}
-                className="rounded p-0.5 text-amber-800 hover:bg-amber-100"
+                aria-label="Dismiss network error"
+                onClick={() => setNetworkError(null)}
+                className="rounded p-0.5 text-rose-700 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
               >
-                <X size={14} strokeWidth={2} aria-hidden="true" />
+                <X size={15} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {authError && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
-            >
-              <AlertCircle
-                size={16}
-                strokeWidth={2}
-                className="mt-0.5 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{authError}</span>
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
-            <div>
-              <label
-                htmlFor="officer-username"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
-              >
-                Officer Username
-              </label>
-              <input
-                id="officer-username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={isPending}
-                placeholder="e.g. csc_treasurer"
-                aria-invalid={Boolean(fieldErrors.username)}
-                aria-describedby={fieldErrors.username ? "username-error" : undefined}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
-              />
-              {fieldErrors.username && (
-                <p id="username-error" className="mt-1.5 text-xs font-medium text-rose-700">
-                  {fieldErrors.username}
-                </p>
-              )}
+          <section className="rounded-2xl border border-[#e2e7e4] bg-white p-7 sm:p-8 shadow-sm ring-1 ring-slate-900/[0.03]">
+            <div className="mb-6 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+                Authorized Sign-In
+              </p>
+              <h2 className="text-xl font-semibold tracking-tight text-[#101917]">
+                Sign in to your officer account
+              </h2>
+              <p className="text-sm text-[#5e6d69]">
+                Enter your assigned username and password to open the finance workspace.
+              </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="officer-password"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+            {authNotice && (
+              <div
+                role="status"
+                className="mb-5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
               >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="officer-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={isPending}
-                  placeholder="Enter your password"
-                  aria-invalid={Boolean(fieldErrors.password)}
-                  aria-describedby={fieldErrors.password ? "password-error" : undefined}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
-                />
+                <span>{authNotice}</span>
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700 focus:outline-none"
+                  aria-label="Dismiss notice"
+                  onClick={clearNotice}
+                  className="rounded p-0.5 text-amber-800 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-700"
                 >
-                  {showPassword ? (
-                    <EyeOff size={16} strokeWidth={2} aria-hidden="true" />
-                  ) : (
-                    <Eye size={16} strokeWidth={2} aria-hidden="true" />
-                  )}
+                  <X size={14} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              {fieldErrors.password && (
-                <p id="password-error" className="mt-1.5 text-xs font-medium text-rose-700">
-                  {fieldErrors.password}
-                </p>
-              )}
-            </div>
+            )}
 
-            <button
-              type="submit"
-              disabled={isPending}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isPending ? (
-                <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <LogIn size={16} strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{isPending ? "Signing in..." : "Sign In"}</span>
-            </button>
-          </form>
-        </section>
+            {authError && (
+              <div
+                role="alert"
+                className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              >
+                <AlertCircle
+                  size={16}
+                  strokeWidth={2}
+                  className="mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{authError}</span>
+              </div>
+            )}
 
-        <p className="text-center text-xs text-slate-500">
-          Authorized WMSU College of Computing Studies Student Council officers only.
-        </p>
-      </div>
-    </main>
+            <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
+              <div>
+                <label
+                  htmlFor="officer-username"
+                  className="mb-1.5 block text-sm font-medium text-[#101917]"
+                >
+                  Officer Username
+                </label>
+                <input
+                  id="officer-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={isPending}
+                  placeholder="e.g. csc_treasurer"
+                  aria-invalid={Boolean(fieldErrors.username)}
+                  aria-describedby={fieldErrors.username ? "username-error" : undefined}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+                />
+                {fieldErrors.username && (
+                  <p id="username-error" className="mt-1.5 text-xs font-medium text-rose-700">
+                    {fieldErrors.username}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="officer-password"
+                  className="mb-1.5 block text-sm font-medium text-[#101917]"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="officer-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={isPending}
+                    placeholder="Enter your password"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? "password-error" : undefined}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 pr-11 text-sm text-[#101917] placeholder:text-slate-400 transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-1 right-1 flex items-center rounded-md px-2.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  >
+                    {showPassword ? (
+                      <EyeOff size={16} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Eye size={16} strokeWidth={2} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {fieldErrors.password && (
+                  <p id="password-error" className="mt-1.5 text-xs font-medium text-rose-700">
+                    {fieldErrors.password}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isPending}
+                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isPending ? (
+                  <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogIn size={16} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>{isPending ? "Signing in..." : "Sign In"}</span>
+              </button>
+            </form>
+          </section>
+
+          <p className="text-center text-xs text-[#5e6d69]">
+            Authorized WMSU College of Computing Studies Student Council officers only.
+          </p>
+        </div>
+      </main>
+    </div>
   );
 }

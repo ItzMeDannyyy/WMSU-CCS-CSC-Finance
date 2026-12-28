@@ -5,6 +5,7 @@ import {
   index,
   integer,
   jsonb,
+  pgEnum,
   pgSequence,
   pgTable,
   timestamp,
@@ -17,6 +18,8 @@ export const paymentControlSeq = pgSequence("payment_control_seq", {
   startWith: 1,
   increment: 1,
 });
+
+export const academicPeriodEnum = pgEnum("academic_period", ["1st Sem", "2nd Sem"]);
 
 export const officers = pgTable(
   "officers",
@@ -68,7 +71,7 @@ export const feeCategories = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     name: varchar("name", { length: 120 }).notNull(),
-    academicPeriod: varchar("academic_period", { length: 64 }).notNull(),
+    academicPeriod: academicPeriodEnum("academic_period").notNull(),
     amountCentavos: integer("amount_centavos").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     createdByOfficerId: uuid("created_by_officer_id")
@@ -81,9 +84,26 @@ export const feeCategories = pgTable(
     check("fee_categories_amount_positive_check", sql`${table.amountCentavos} > 0`),
     uniqueIndex("ux_fee_categories_name_period").on(
       sql`lower(trim(${table.name}))`,
-      sql`lower(trim(${table.academicPeriod}))`
+      table.academicPeriod
     ),
   ]
+);
+
+export const officerFeeAssignments = pgTable(
+  "officer_fee_assignments",
+  {
+    officerId: uuid("officer_id")
+      .primaryKey()
+      .references(() => officers.id, { onDelete: "cascade" }),
+    feeCategoryId: uuid("fee_category_id")
+      .notNull()
+      .references(() => feeCategories.id, { onDelete: "restrict" }),
+    assignedByOfficerId: uuid("assigned_by_officer_id").references(() => officers.id, {
+      onDelete: "restrict",
+    }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_officer_fee_assignments_fee_category_id").on(table.feeCategoryId)]
 );
 
 export const payments = pgTable(
@@ -99,7 +119,7 @@ export const payments = pgTable(
       .notNull()
       .references(() => feeCategories.id, { onDelete: "restrict" }),
     feeNameSnapshot: varchar("fee_name_snapshot", { length: 120 }).notNull(),
-    academicPeriodSnapshot: varchar("academic_period_snapshot", { length: 64 }).notNull(),
+    academicPeriodSnapshot: academicPeriodEnum("academic_period_snapshot").notNull(),
     amountCentavos: integer("amount_centavos").notNull(),
     status: varchar("status", { length: 16 }).notNull().default("PAID"),
     collectedByOfficerId: uuid("collected_by_officer_id")

@@ -4,7 +4,7 @@ import type {
   AuditOfficerSummary,
   AuditTotals,
 } from "./audit.schema.js";
-import { uuidSchema } from "./common.schema.js";
+import { academicPeriodSchema, uuidSchema, type AcademicPeriod } from "./common.schema.js";
 
 function emptyToUndefined(value: unknown): unknown {
   if (typeof value === "string" && value.trim().length === 0) {
@@ -14,10 +14,7 @@ function emptyToUndefined(value: unknown): unknown {
 }
 
 export const studentSlipQuerySchema = z.object({
-  academicPeriod: z.preprocess(
-    emptyToUndefined,
-    z.string().trim().max(64, "Academic period must be at most 64 characters").optional()
-  ),
+  academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),
   batchId: z.preprocess(emptyToUndefined, uuidSchema.optional()),
 });
 
@@ -29,7 +26,7 @@ export interface StudentSlipItem {
   batchId: string;
   feeCategoryId: string;
   feeName: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   amountCentavos: number;
   paidAtUtc: string;
   collectedByName: string;
@@ -45,7 +42,7 @@ export interface StudentSlipPayload {
     schoolEmail: string;
   };
   filters: {
-    academicPeriod: string | null;
+    academicPeriod: AcademicPeriod | null;
     batchId: string | null;
   };
   items: StudentSlipItem[];
@@ -70,7 +67,7 @@ export interface AuditSummarySlipPayload {
     username: string;
   };
   filters: {
-    academicPeriod: string | null;
+    academicPeriod: AcademicPeriod | null;
     from: string | null;
     to: string | null;
     feeCategoryId: string | null;

@@ -10,6 +10,7 @@ const REQUIRED_INDEXES = [
   "ux_fee_categories_name_period",
   "ux_payments_active_student_fee",
   "idx_officer_sessions_officer_id",
+  "idx_officer_fee_assignments_fee_category_id",
   "idx_audit_logs_created_at_desc",
 ] as const;
 const REQUIRED_CONSTRAINTS = [
@@ -57,6 +58,24 @@ async function verifySchema(): Promise<void> {
     console.log(`[constraint] ${con}: ${ok ? "OK" : "MISSING"}`);
     if (!ok) missingCount += 1;
   }
+
+  const enumRes = await pool.query<{ enumlabel: string }>(
+    `SELECT e.enumlabel
+     FROM pg_type t
+     JOIN pg_enum e ON e.enumtypid = t.oid
+     JOIN pg_namespace n ON n.oid = t.typnamespace
+     WHERE n.nspname = 'public' AND t.typname = 'academic_period'
+     ORDER BY e.enumsortorder`
+  );
+  const actualLabels = enumRes.rows.map((row) => row.enumlabel);
+  const expectedLabels = ["1st Sem", "2nd Sem"];
+  const enumOk =
+    actualLabels.length === expectedLabels.length &&
+    actualLabels.every((label, i) => label === expectedLabels[i]);
+  console.log(
+    `[enum]       academic_period: ${enumOk ? "OK" : `INVALID (${JSON.stringify(actualLabels)})`}`
+  );
+  if (!enumOk) missingCount += 1;
 
   if (missingCount > 0) {
     console.error(`Schema verification failed: ${missingCount} required object(s) missing.`);

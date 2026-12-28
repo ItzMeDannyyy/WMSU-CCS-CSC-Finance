@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { uuidSchema, type PaymentStatus } from "./common.schema.js";
+import { uuidSchema, type AcademicPeriod, type PaymentStatus } from "./common.schema.js";
 
 export const createPaymentsSchema = z.object({
   studentId: uuidSchema,
@@ -31,7 +31,7 @@ export interface PaymentRecord {
   studentId: string;
   feeCategoryId: string;
   feeNameSnapshot: string;
-  academicPeriodSnapshot: string;
+  academicPeriodSnapshot: AcademicPeriod;
   amountCentavos: number;
   status: PaymentStatus;
   collectedByOfficerId: string;

@@ -26,6 +26,23 @@ export const loginRateLimiter = rateLimit({
   },
 });
 
+export const feePasswordConfirmRateLimiter = rateLimit({
+  windowMs: env.LOGIN_RATE_LIMIT_WINDOW_MS,
+  limit: env.LOGIN_RATE_LIMIT_MAX,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler(_req, res) {
+    res
+      .status(429)
+      .json(
+        createRateLimitResponse(
+          "Too many failed password confirmation attempts. Please wait and try again."
+        )
+      );
+  },
+});
+
 export const portalRateLimiter = rateLimit({
   windowMs: env.PORTAL_RATE_LIMIT_WINDOW_MS,
   limit: env.PORTAL_RATE_LIMIT_MAX,

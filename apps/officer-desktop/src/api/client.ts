@@ -26,6 +26,8 @@ import type {
   UpdateFeeRequest,
   UpdateOfficerRequest,
   UpdateStudentRequest,
+  VerifyFeeCreatePasswordRequest,
+  VerifyFeeCreatePasswordResponse,
   VoidPaymentRequest,
   VoidPaymentResponse,
 } from "@csc/shared";
@@ -239,6 +241,15 @@ export function listFeesApi(
 
 export function createFeeApi(input: CreateFeeRequest): Promise<FeeResponse> {
   return apiRequest<FeeResponse>("/api/fees", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function verifyFeeCreatePasswordApi(
+  input: VerifyFeeCreatePasswordRequest
+): Promise<VerifyFeeCreatePasswordResponse> {
+  return apiRequest<VerifyFeeCreatePasswordResponse>("/api/fees/verify-password", {
     method: "POST",
     body: input,
   });

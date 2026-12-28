@@ -3,7 +3,7 @@ import type {
   StudentWithFees,
   UpdateStudentRequest,
 } from "@csc/shared";
-import { AlertCircle, Loader2, Save, UserPlus, X } from "lucide-react";
+import { AlertCircle, Loader2, Pencil, Save, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiClientError } from "../api/client";
 
@@ -121,22 +121,36 @@ export function StudentFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="student-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isPending) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 id="student-modal-title" className="text-base font-semibold text-slate-900">
-            {mode === "create" ? "Add Student Record" : `Edit ${student?.studentId ?? ""}`}
-          </h2>
+      <div className="w-full max-w-md animate-[modal-in_140ms_ease-out] rounded-2xl border border-[#e2e7e4] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#e2e7e4] px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+              {mode === "create" ? (
+                <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+              )}
+            </div>
+            <h2 id="student-modal-title" className="text-base font-semibold text-[#101917]">
+              {mode === "create" ? "Add Student Record" : `Edit ${student?.studentId ?? ""}`}
+            </h2>
+          </div>
           <button
             type="button"
             aria-label="Close modal"
             disabled={isPending}
             onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-50"
           >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -146,7 +160,7 @@ export function StudentFormModal({
           {formError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
             >
               <AlertCircle
                 size={16}
@@ -161,7 +175,7 @@ export function StudentFormModal({
           <div>
             <label
               htmlFor="student-modal-id"
-              className="block text-sm font-medium text-slate-700 mb-1"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               Student ID
             </label>
@@ -171,8 +185,9 @@ export function StudentFormModal({
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
               disabled={isPending || mode === "edit"}
+              aria-invalid={Boolean(fieldErrors.studentId)}
               placeholder="e.g. 2024-00123"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
             />
             {fieldErrors.studentId && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.studentId}</p>
@@ -182,7 +197,7 @@ export function StudentFormModal({
           <div>
             <label
               htmlFor="student-modal-name"
-              className="block text-sm font-medium text-slate-700 mb-1"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               Full Name
             </label>
@@ -192,8 +207,9 @@ export function StudentFormModal({
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.fullName)}
               placeholder="e.g. Dela Cruz, Juan"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
             />
             {fieldErrors.fullName && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.fullName}</p>
@@ -203,7 +219,7 @@ export function StudentFormModal({
           <div>
             <label
               htmlFor="student-modal-email"
-              className="block text-sm font-medium text-slate-700 mb-1"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               School Email
             </label>
@@ -213,8 +229,9 @@ export function StudentFormModal({
               value={schoolEmail}
               onChange={(e) => setSchoolEmail(e.target.value)}
               disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.schoolEmail)}
               placeholder="e.g. juan.delacruz@wmsu.edu.ph"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
             />
             {fieldErrors.schoolEmail && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.schoolEmail}</p>
@@ -226,14 +243,14 @@ export function StudentFormModal({
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:opacity-60"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isPending ? (
                 <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />

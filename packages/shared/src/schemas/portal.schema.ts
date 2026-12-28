@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { academicPeriodSchema, type AcademicPeriod } from "./common.schema.js";
+
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim().length === 0) {
+    return undefined;
+  }
+  return value;
+}
 
 export const portalLookupRequestSchema = z.object({
   studentId: z
@@ -13,12 +21,7 @@ export const portalLookupRequestSchema = z.object({
     .email("Enter a valid school email address")
     .max(255, "School email must be at most 255 characters")
     .transform((value) => value.toLowerCase()),
-  academicPeriod: z
-    .string()
-    .trim()
-    .max(64, "Academic period must be at most 64 characters")
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),
 });
 
 export type PortalLookupRequest = z.infer<typeof portalLookupRequestSchema>;
@@ -26,7 +29,7 @@ export type PortalLookupRequest = z.infer<typeof portalLookupRequestSchema>;
 export interface PortalFeeStatusItem {
   feeCategoryId: string;
   name: string;
-  academicPeriod: string;
+  academicPeriod: AcademicPeriod;
   isActive: boolean;
   amountCentavos: number;
   status: "PAID" | "UNPAID";
@@ -41,7 +44,7 @@ export interface PortalLookupResponse {
     fullName: string;
     schoolEmail: string;
   };
-  academicPeriods: string[];
+  academicPeriods: AcademicPeriod[];
   fees: PortalFeeStatusItem[];
   totalPaidCentavos: number;
   generatedAtUtc: string;

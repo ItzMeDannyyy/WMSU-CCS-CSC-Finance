@@ -9,10 +9,15 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === "loading") {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-        <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <Loader2 size={18} strokeWidth={2} className="animate-spin text-emerald-700" aria-hidden="true" />
-          <span className="text-sm font-medium text-slate-700">Verifying officer session...</span>
+      <main className="min-h-screen flex items-center justify-center bg-[#f6f7f6] p-6">
+        <div className="flex items-center gap-3 rounded-2xl border border-[#e2e7e4] bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/[0.03]">
+          <Loader2
+            size={18}
+            strokeWidth={2}
+            className="animate-spin text-emerald-700"
+            aria-hidden="true"
+          />
+          <span className="text-sm font-medium text-[#4a5854]">Verifying officer session...</span>
         </div>
       </main>
     );
@@ -20,20 +25,17 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === "error") {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-        <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-start gap-3 mb-5" role="alert">
-            <AlertCircle
-              size={20}
-              strokeWidth={1.75}
-              className="mt-0.5 shrink-0 text-rose-700"
-              aria-hidden="true"
-            />
+      <main className="min-h-screen flex items-center justify-center bg-[#f6f7f6] p-6">
+        <section className="w-full max-w-md rounded-2xl border border-[#e2e7e4] bg-white p-6 shadow-sm ring-1 ring-slate-900/[0.03]">
+          <div className="mb-5 flex items-start gap-3" role="alert">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700">
+              <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            </div>
             <div>
-              <h1 className="text-base font-semibold text-slate-900">
+              <h1 className="text-base font-semibold text-[#101917]">
                 Unable to verify session
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[#5e6d69]">
                 {errorMessage ?? "Cannot reach finance server — retry."}
               </p>
             </div>
@@ -41,7 +43,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => void retrySession()}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
           >
             <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
             <span>Retry Connection</span>

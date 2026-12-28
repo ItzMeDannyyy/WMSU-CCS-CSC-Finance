@@ -24,6 +24,14 @@ export type OfficerRole = z.infer<typeof officerRoleSchema>;
 export const paymentStatusSchema = z.enum(["PAID", "VOIDED"]);
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 
+export const ACADEMIC_PERIODS = ["1st Sem", "2nd Sem"] as const;
+export const academicPeriodSchema = z.enum(ACADEMIC_PERIODS);
+export type AcademicPeriod = z.infer<typeof academicPeriodSchema>;
+
+export function isAcademicPeriod(value: string): value is AcademicPeriod {
+  return (ACADEMIC_PERIODS as readonly string[]).includes(value);
+}
+
 export const auditEventTypeSchema = z.enum([
   "PAYMENT_RECORDED",
   "PAYMENT_VOIDED",

@@ -121,23 +121,26 @@ export function StudentsPage() {
   const canNext = offset + PAGE_SIZE < total;
 
   return (
-    <div className="max-w-6xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="max-w-6xl space-y-6 animate-[fade-up_160ms_ease-out]">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            Roster Administration
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#101917]">
             Student Roster &amp; Import
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#5e6d69]">
             Import official college CSV rosters or add and update individual student records
             without disturbing recorded payments.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-3.5 py-2 text-sm font-medium text-[#4a5854] shadow-2xs transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
           >
             <RefreshCw
               size={15}
@@ -150,7 +153,7 @@ export function StudentsPage() {
           <button
             type="button"
             onClick={() => setModalState({ mode: "create", student: null })}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-1"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
           >
             <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
             <span>Add Student</span>
@@ -160,7 +163,7 @@ export function StudentsPage() {
 
       <CsvImportPanel onImportComplete={refresh} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e7e4] bg-white p-3.5 sm:p-4 shadow-xs">
         <StudentSearchBar
           value={searchText}
           onChange={(next) => {
@@ -168,24 +171,24 @@ export function StudentsPage() {
             setSearchText(next);
           }}
         />
-        <p className="text-xs font-medium text-slate-500">
-          {total === 0 ? "0 students" : `Showing ${pageStart}–${pageEnd} of ${total}`}
-        </p>
+        <span className="inline-flex shrink-0 items-center rounded-full border border-[#e2e7e4] bg-[#f1f4f2] px-3 py-1 font-mono text-xs font-medium text-[#4a5854]">
+          {total === 0 ? "0 students" : `${pageStart}–${pageEnd} of ${total}`}
+        </span>
       </div>
 
       {loadError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span>{loadError}</span>
           </div>
           <button
             type="button"
             onClick={() => void refresh()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-700"
           >
             <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
             <span>Retry</span>
@@ -193,10 +196,10 @@ export function StudentsPage() {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-[#e2e7e4] bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-[#e2e7e4] bg-[#f6f7f6] text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5e6d69]">
               <tr>
                 <th className="px-5 py-3">Student ID</th>
                 <th className="px-5 py-3">Full Name</th>
@@ -205,12 +208,12 @@ export function StudentsPage() {
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-[#e2e7e4]">
               {isLoading &&
                 Array.from({ length: 4 }).map((_, idx) => (
                   <tr key={idx} className="animate-pulse">
                     <td className="px-5 py-4">
-                      <div className="h-4 w-24 rounded bg-slate-200" />
+                      <div className="h-5 w-24 rounded bg-slate-200" />
                     </td>
                     <td className="px-5 py-4">
                       <div className="h-4 w-40 rounded bg-slate-200" />
@@ -219,10 +222,10 @@ export function StudentsPage() {
                       <div className="h-4 w-48 rounded bg-slate-100" />
                     </td>
                     <td className="px-5 py-4">
-                      <div className="h-5 w-24 rounded bg-slate-100" />
+                      <div className="h-5 w-24 rounded-full bg-slate-100" />
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <div className="ml-auto h-7 w-16 rounded bg-slate-100" />
+                      <div className="ml-auto h-7 w-16 rounded-lg bg-slate-100" />
                     </td>
                   </tr>
                 ))}
@@ -232,28 +235,42 @@ export function StudentsPage() {
                   const paidCount = student.fees.filter((fee) => fee.status === "PAID").length;
                   const totalFees = student.fees.length;
                   return (
-                    <tr key={student.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 font-mono text-xs font-medium text-slate-900 whitespace-nowrap">
-                        {student.studentId}
+                    <tr key={student.id} className="transition hover:bg-[#f6f7f6]/70">
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <span className="rounded-md border border-[#e2e7e4] bg-[#f1f4f2] px-2 py-0.5 font-mono text-xs font-medium text-[#101917]">
+                          {student.studentId}
+                        </span>
                       </td>
-                      <td className="px-5 py-3.5 font-medium text-slate-900">
+                      <td className="px-5 py-3.5 font-medium text-[#101917]">
                         {student.fullName}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600">{student.schoolEmail}</td>
+                      <td className="px-5 py-3.5 text-[#5e6d69]">{student.schoolEmail}</td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         {totalFees === 0 ? (
                           <span className="text-xs text-slate-400">No active fees</span>
                         ) : (
                           <span
-                            className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                               paidCount === totalFees
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                                 : paidCount > 0
                                   ? "border-amber-200 bg-amber-50 text-amber-800"
-                                  : "border-slate-200 bg-slate-100 text-slate-700"
+                                  : "border-[#e2e7e4] bg-[#f1f4f2] text-[#4a5854]"
                             }`}
                           >
-                            {paidCount}/{totalFees} Paid
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                paidCount === totalFees
+                                  ? "bg-emerald-600"
+                                  : paidCount > 0
+                                    ? "bg-amber-500"
+                                    : "bg-slate-400"
+                              }`}
+                            />
+                            <span>
+                              {paidCount}/{totalFees} Paid
+                            </span>
                           </span>
                         )}
                       </td>
@@ -261,7 +278,7 @@ export function StudentsPage() {
                         <button
                           type="button"
                           onClick={() => setModalState({ mode: "edit", student })}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#4a5854] transition hover:bg-slate-50 hover:text-[#101917] focus:outline-none focus:ring-2 focus:ring-emerald-700"
                         >
                           <Pencil size={13} strokeWidth={2} aria-hidden="true" />
                           <span>Edit</span>
@@ -275,26 +292,36 @@ export function StudentsPage() {
         </div>
 
         {!isLoading && !loadError && students.length === 0 && (
-          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-              <Users size={22} strokeWidth={1.5} aria-hidden="true" />
+          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f1f4f2] text-[#5e6d69]">
+              <Users size={24} strokeWidth={1.5} aria-hidden="true" />
             </div>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-[#101917]">
               {debouncedQuery.trim().length > 0
                 ? "No matching students found"
                 : "No students in roster — import CSV or add student"}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 max-w-md text-xs text-[#5e6d69]">
               {debouncedQuery.trim().length > 0
                 ? "Try a different student name, ID, or school email."
                 : "Upload a college-provided CSV roster above or create a student record manually."}
             </p>
+            {debouncedQuery.trim().length === 0 && (
+              <button
+                type="button"
+                onClick={() => setModalState({ mode: "create", student: null })}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
+              >
+                <UserPlus size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Add Student</span>
+              </button>
+            )}
           </div>
         )}
 
         {total > PAGE_SIZE && (
-          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
-            <span className="text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e7e4] bg-[#f6f7f6] px-5 py-3">
+            <span className="font-mono text-xs text-[#5e6d69]">
               Showing {pageStart}–{pageEnd} of {total}
             </span>
             <div className="flex items-center gap-2">
@@ -305,7 +332,7 @@ export function StudentsPage() {
                   setIsLoading(true);
                   setOffset((prev) => Math.max(0, prev - PAGE_SIZE));
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
                 <span>Previous</span>
@@ -317,7 +344,7 @@ export function StudentsPage() {
                   setIsLoading(true);
                   setOffset((prev) => prev + PAGE_SIZE);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span>Next</span>
                 <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />

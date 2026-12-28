@@ -1,4 +1,5 @@
 import type {
+  AcademicPeriod,
   CreateOfficerRequest,
   ListOfficersResponse,
   OfficerRecord,
@@ -9,7 +10,13 @@ import type {
 import bcrypt from "bcryptjs";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { auditLogs, officerSessions, officers } from "../db/schema.js";
+import {
+  auditLogs,
+  feeCategories,
+  officerFeeAssignments,
+  officerSessions,
+  officers,
+} from "../db/schema.js";
 import { AppError } from "../middleware/errorHandler.js";
 
 const BCRYPT_COST = 12;
@@ -20,6 +27,9 @@ interface OfficerRow {
   fullName: string;
   role: string;
   isActive: boolean;
+  assignedFeeCategoryId: string | null;
+  assignedFeeCategoryName: string | null;
+  assignedFeeAcademicPeriod: AcademicPeriod | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +48,9 @@ function toOfficerRecord(row: OfficerRow): OfficerRecord {
     fullName: row.fullName,
     role: asOfficerRole(row.role),
     isActive: row.isActive,
+    assignedFeeCategoryId: row.assignedFeeCategoryId ?? null,
+    assignedFeeCategoryName: row.assignedFeeCategoryName ?? null,
+    assignedFeeAcademicPeriod: row.assignedFeeAcademicPeriod ?? null,
     createdAtUtc: row.createdAt.toISOString(),
     updatedAtUtc: row.updatedAt.toISOString(),
   };
@@ -51,10 +64,15 @@ export async function listOfficers(): Promise<ListOfficersResponse> {
       fullName: officers.fullName,
       role: officers.role,
       isActive: officers.isActive,
+      assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
+      assignedFeeCategoryName: feeCategories.name,
+      assignedFeeAcademicPeriod: feeCategories.academicPeriod,
       createdAt: officers.createdAt,
       updatedAt: officers.updatedAt,
     })
     .from(officers)
+    .leftJoin(officerFeeAssignments, eq(officerFeeAssignments.officerId, officers.id))
+    .leftJoin(feeCategories, eq(feeCategories.id, officerFeeAssignments.feeCategoryId))
     .orderBy(asc(officers.createdAt));
 
   return { officers: rows.map(toOfficerRecord) };
@@ -75,6 +93,59 @@ export async function createOfficer(
 
     if (existing.length > 0) {
       throw new AppError(409, "CONFLICT", "An officer with that username already exists");
+    }
+
+    let assignedFee: {
+      id: string;
+      name: string;
+      academicPeriod: AcademicPeriod;
+    } | null = null;
+
+    if (input.role === "COUNCIL_COLLECTOR") {
+      if (!input.assignedFeeCategoryId) {
+        throw new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "Assigned fee category is required for Council Collector accounts",
+          [
+            {
+              field: "assignedFeeCategoryId",
+              issue: "Assigned fee category is required for Council Collector accounts",
+            },
+          ]
+        );
+      }
+
+      const [fee] = await tx
+        .select({
+          id: feeCategories.id,
+          name: feeCategories.name,
+          academicPeriod: feeCategories.academicPeriod,
+          isActive: feeCategories.isActive,
+        })
+        .from(feeCategories)
+        .where(eq(feeCategories.id, input.assignedFeeCategoryId))
+        .limit(1);
+
+      if (!fee || !fee.isActive) {
+        throw new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "Selected fee category does not exist or is inactive",
+          [
+            {
+              field: "assignedFeeCategoryId",
+              issue: "Selected fee category does not exist or is inactive",
+            },
+          ]
+        );
+      }
+
+      assignedFee = {
+        id: fee.id,
+        name: fee.name,
+        academicPeriod: fee.academicPeriod,
+      };
     }
 
     const [inserted] = await tx
@@ -100,6 +171,14 @@ export async function createOfficer(
       throw new AppError(500, "INTERNAL_ERROR", "Failed to create officer account");
     }
 
+    if (assignedFee) {
+      await tx.insert(officerFeeAssignments).values({
+        officerId: inserted.id,
+        feeCategoryId: assignedFee.id,
+        assignedByOfficerId: actorOfficerId,
+      });
+    }
+
     await tx.insert(auditLogs).values({
       eventType: "OFFICER_CREATED",
       entityType: "officer",
@@ -110,10 +189,17 @@ export async function createOfficer(
         fullName: inserted.fullName,
         role: inserted.role,
         isActive: inserted.isActive,
+        assignedFeeCategoryId: assignedFee?.id ?? null,
+        assignedFeeCategoryName: assignedFee?.name ?? null,
       },
     });
 
-    return inserted;
+    return {
+      ...inserted,
+      assignedFeeCategoryId: assignedFee?.id ?? null,
+      assignedFeeCategoryName: assignedFee?.name ?? null,
+      assignedFeeAcademicPeriod: assignedFee?.academicPeriod ?? null,
+    };
   });
 
   return { officer: toOfficerRecord(created) };
@@ -144,6 +230,17 @@ export async function updateOfficer(
     if (!target) {
       throw new AppError(404, "NOT_FOUND", "Officer account not found");
     }
+
+    const [currentAssignment] = await tx
+      .select({
+        feeCategoryId: officerFeeAssignments.feeCategoryId,
+        feeName: feeCategories.name,
+        academicPeriod: feeCategories.academicPeriod,
+      })
+      .from(officerFeeAssignments)
+      .innerJoin(feeCategories, eq(feeCategories.id, officerFeeAssignments.feeCategoryId))
+      .where(eq(officerFeeAssignments.officerId, targetId))
+      .limit(1);
 
     if (targetId === actorOfficerId && input.isActive === false) {
       throw new AppError(400, "VALIDATION_ERROR", "You cannot deactivate your own account");
@@ -212,6 +309,98 @@ export async function updateOfficer(
       updatedFields.push("password");
     }
 
+    let finalAssignment: {
+      id: string;
+      name: string;
+      academicPeriod: AcademicPeriod;
+    } | null = null;
+
+    if (nextRole === "FINANCE_ADMIN") {
+      if (currentAssignment) {
+        await tx
+          .delete(officerFeeAssignments)
+          .where(eq(officerFeeAssignments.officerId, targetId));
+        updatedFields.push("assignedFeeCategoryId");
+      }
+      finalAssignment = null;
+    } else {
+      const nextAssignedFeeId =
+        input.assignedFeeCategoryId !== undefined
+          ? input.assignedFeeCategoryId
+          : (currentAssignment?.feeCategoryId ?? null);
+
+      if (!nextAssignedFeeId) {
+        throw new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "Assigned fee category is required for Council Collector accounts",
+          [
+            {
+              field: "assignedFeeCategoryId",
+              issue: "Assigned fee category is required for Council Collector accounts",
+            },
+          ]
+        );
+      }
+
+      if (nextAssignedFeeId !== currentAssignment?.feeCategoryId) {
+        const [fee] = await tx
+          .select({
+            id: feeCategories.id,
+            name: feeCategories.name,
+            academicPeriod: feeCategories.academicPeriod,
+            isActive: feeCategories.isActive,
+          })
+          .from(feeCategories)
+          .where(eq(feeCategories.id, nextAssignedFeeId))
+          .limit(1);
+
+        if (!fee || !fee.isActive) {
+          throw new AppError(
+            400,
+            "VALIDATION_ERROR",
+            "Selected fee category does not exist or is inactive",
+            [
+              {
+                field: "assignedFeeCategoryId",
+                issue: "Selected fee category does not exist or is inactive",
+              },
+            ]
+          );
+        }
+
+        await tx
+          .insert(officerFeeAssignments)
+          .values({
+            officerId: targetId,
+            feeCategoryId: fee.id,
+            assignedByOfficerId: actorOfficerId,
+            assignedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: officerFeeAssignments.officerId,
+            set: {
+              feeCategoryId: fee.id,
+              assignedByOfficerId: actorOfficerId,
+              assignedAt: new Date(),
+            },
+          });
+
+        updatedFields.push("assignedFeeCategoryId");
+        finalAssignment = {
+          id: fee.id,
+          name: fee.name,
+          academicPeriod: fee.academicPeriod,
+        };
+      } else if (currentAssignment) {
+        finalAssignment = {
+          id: currentAssignment.feeCategoryId,
+          name: currentAssignment.feeName,
+          academicPeriod: currentAssignment.academicPeriod,
+        };
+      }
+    }
+
     const [saved] = await tx
       .update(officers)
       .set(updateSet)
@@ -249,12 +438,19 @@ export async function updateOfficer(
         updatedFields,
         role: saved.role,
         isActive: saved.isActive,
+        assignedFeeCategoryId: finalAssignment?.id ?? null,
+        assignedFeeCategoryName: finalAssignment?.name ?? null,
         passwordReset: newPasswordHash !== undefined,
         sessionsRevoked,
       },
     });
 
-    return saved;
+    return {
+      ...saved,
+      assignedFeeCategoryId: finalAssignment?.id ?? null,
+      assignedFeeCategoryName: finalAssignment?.name ?? null,
+      assignedFeeAcademicPeriod: finalAssignment?.academicPeriod ?? null,
+    };
   });
 
   return { officer: toOfficerRecord(updated) };

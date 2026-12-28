@@ -1,28 +1,44 @@
 import { z } from "zod";
-import { officerRoleSchema, type OfficerRole } from "./common.schema.js";
+import {
+  officerRoleSchema,
+  uuidSchema,
+  type AcademicPeriod,
+  type OfficerRole,
+} from "./common.schema.js";
 
-export const createOfficerSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3, "Username must be at least 3 characters")
-    .max(64, "Username must be at most 64 characters")
-    .regex(
-      /^[a-zA-Z0-9._-]+$/,
-      "Username may only contain letters, numbers, dots, underscores, and hyphens"
-    )
-    .transform((value) => value.toLowerCase()),
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Full name must be at least 2 characters")
-    .max(120, "Full name must be at most 120 characters"),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters"),
-  role: officerRoleSchema,
-});
+export const createOfficerSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(3, "Username must be at least 3 characters")
+      .max(64, "Username must be at most 64 characters")
+      .regex(
+        /^[a-zA-Z0-9._-]+$/,
+        "Username may only contain letters, numbers, dots, underscores, and hyphens"
+      )
+      .transform((value) => value.toLowerCase()),
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters")
+      .max(120, "Full name must be at most 120 characters"),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(128, "Password must be at most 128 characters"),
+    role: officerRoleSchema,
+    assignedFeeCategoryId: uuidSchema.nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "COUNCIL_COLLECTOR" && !data.assignedFeeCategoryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["assignedFeeCategoryId"],
+        message: "Assigned fee category is required for Council Collector accounts",
+      });
+    }
+  });
 
 export type CreateOfficerRequest = z.infer<typeof createOfficerSchema>;
 
@@ -41,6 +57,7 @@ export const updateOfficerSchema = z
       .min(8, "Password must be at least 8 characters")
       .max(128, "Password must be at most 128 characters")
       .optional(),
+    assignedFeeCategoryId: uuidSchema.nullable().optional(),
   })
   .refine((obj) => Object.values(obj).some((value) => value !== undefined), {
     message: "At least one field must be provided for update",
@@ -54,6 +71,9 @@ export interface OfficerRecord {
   fullName: string;
   role: OfficerRole;
   isActive: boolean;
+  assignedFeeCategoryId: string | null;
+  assignedFeeCategoryName: string | null;
+  assignedFeeAcademicPeriod: AcademicPeriod | null;
   createdAtUtc: string;
   updatedAtUtc: string;
 }

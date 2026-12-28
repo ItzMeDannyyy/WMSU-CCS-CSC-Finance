@@ -1,5 +1,76 @@
 @import "tailwindcss";
 
+:root {
+  --canvas: #f6f7f6;
+  --surface: #ffffff;
+  --surface-subtle: #f1f4f2;
+  --border-hairline: #e2e7e4;
+  --chrome-dark: #0e1b18;
+  --chrome-elevated: #132622;
+  --chrome-border: #1e332d;
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --ink: #101917;
+  --ink-secondary: #4a5854;
+  --ink-muted: #5e6d69;
+}
+
+@layer base {
+  html {
+    font-family:
+      "Segoe UI Variable Text",
+      "Segoe UI",
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   @page {
     margin: 14mm;
