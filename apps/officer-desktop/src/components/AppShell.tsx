@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "@/hooks/use-toast";
 import { useOfficerAuth } from "../hooks/useOfficerAuth";
 
 interface NavItem {
@@ -108,6 +109,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     setIsLoggingOut(true);
     try {
       await logout();
+      toast({
+        title: "Signed out",
+        description: "Your officer session has been closed.",
+      });
       navigate("/login", { replace: true });
     } finally {
       setIsLoggingOut(false);

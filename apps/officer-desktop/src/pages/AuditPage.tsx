@@ -7,13 +7,25 @@ import {
   type AuditSummaryResponse,
   type FeeCategoryRecord,
 } from "@csc/shared";
+import { format } from "date-fns";
 import { AlertCircle, ClipboardCheck, Printer, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { type DateRange } from "react-day-picker";
 import { Link } from "react-router-dom";
 import { ApiClientError, getAuditSummaryApi, listFeesApi } from "../api/client";
 import { AuditLogTable } from "../components/AuditLogTable";
 import { CategorySummaryCards } from "../components/CategorySummaryCards";
+import { DatePickerWithRange } from "@/components/DatePickerWithRange";
 import { useOfficerAuth } from "../hooks/useOfficerAuth";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ALL_FILTER_VALUE = "__all__";
 
 const EMPTY_SUMMARY: AuditSummaryResponse = {
   categories: [],
@@ -78,8 +90,9 @@ export function AuditPage() {
   const [academicPeriod, setAcademicPeriod] = useState<AcademicPeriod | "">("");
   const [feeCategoryId, setFeeCategoryId] = useState("");
   const [officerId, setOfficerId] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const fromDate = dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : "";
+  const toDate = dateRange?.to ? format(dateRange.to, "yyyy-MM-dd") : "";
 
   const [summary, setSummary] = useState<AuditSummaryResponse>(EMPTY_SUMMARY);
   const [isLoading, setIsLoading] = useState(true);
@@ -165,8 +178,7 @@ export function AuditPage() {
     setAcademicPeriod("");
     setFeeCategoryId("");
     setOfficerId("");
-    setFromDate("");
-    setToDate("");
+    setDateRange(undefined);
   }
 
   const slipParams = new URLSearchParams();
@@ -239,7 +251,7 @@ export function AuditPage() {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.35fr]">
           <div>
             <label
               htmlFor="audit-period"
@@ -247,45 +259,51 @@ export function AuditPage() {
             >
               Academic Period
             </label>
-            <select
-              id="audit-period"
-              value={academicPeriod}
-              onChange={(e) => {
-                const next = e.target.value;
+            <Select
+              value={academicPeriod || ALL_FILTER_VALUE}
+              onValueChange={(value) => {
+                const next = value === ALL_FILTER_VALUE ? "" : value;
                 setIsLoading(true);
                 setAcademicPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
               }}
-              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
             >
-              <option value="">All Periods</option>
-              {academicPeriods.map((period) => (
-                <option key={period} value={period}>
-                  {period}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="audit-period" className="w-full bg-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_FILTER_VALUE}>All Periods</SelectItem>
+                {academicPeriods.map((period) => (
+                  <SelectItem key={period} value={period}>
+                    {period}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div>
             <label htmlFor="audit-fee" className="mb-1 block text-xs font-medium text-[#4a5854]">
               Fee Category
             </label>
-            <select
-              id="audit-fee"
-              value={feeCategoryId}
-              onChange={(e) => {
+            <Select
+              value={feeCategoryId || ALL_FILTER_VALUE}
+              onValueChange={(value) => {
                 setIsLoading(true);
-                setFeeCategoryId(e.target.value);
+                setFeeCategoryId(value === ALL_FILTER_VALUE ? "" : value);
               }}
-              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
             >
-              <option value="">All Fees</option>
-              {feeOptions.map((fee) => (
-                <option key={fee.id} value={fee.id}>
-                  {fee.name} ({fee.academicPeriod})
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="audit-fee" className="w-full bg-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_FILTER_VALUE}>All Fees</SelectItem>
+                {feeOptions.map((fee) => (
+                  <SelectItem key={fee.id} value={fee.id}>
+                    {fee.name} ({fee.academicPeriod})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div>
@@ -295,55 +313,37 @@ export function AuditPage() {
             >
               Collecting Officer
             </label>
-            <select
-              id="audit-officer"
-              value={officerId}
-              onChange={(e) => {
+            <Select
+              value={officerId || ALL_FILTER_VALUE}
+              onValueChange={(value) => {
                 setIsLoading(true);
-                setOfficerId(e.target.value);
+                setOfficerId(value === ALL_FILTER_VALUE ? "" : value);
               }}
-              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
             >
-              <option value="">All Officers</option>
-              {officerOptions.map((item) => (
-                <option key={item.officerId} value={item.officerId}>
-                  {item.fullName}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="audit-officer" className="w-full bg-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_FILTER_VALUE}>All Officers</SelectItem>
+                {officerOptions.map((item) => (
+                  <SelectItem key={item.officerId} value={item.officerId}>
+                    {item.fullName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div>
-            <label htmlFor="audit-from" className="mb-1 block text-xs font-medium text-[#4a5854]">
-              From Date (PHT)
-            </label>
-            <input
-              id="audit-from"
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setIsLoading(true);
-                setFromDate(e.target.value);
-              }}
-              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 font-mono text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="audit-to" className="mb-1 block text-xs font-medium text-[#4a5854]">
-              To Date (PHT)
-            </label>
-            <input
-              id="audit-to"
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setIsLoading(true);
-                setToDate(e.target.value);
-              }}
-              className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 font-mono text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-            />
-          </div>
+          <DatePickerWithRange
+            id="audit-date-range"
+            label="Date Range (PHT)"
+            value={dateRange}
+            align="end"
+            onChange={(nextRange) => {
+              setIsLoading(true);
+              setDateRange(nextRange);
+            }}
+          />
         </div>
       </section>
 

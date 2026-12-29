@@ -34,7 +34,7 @@ interface AuthContextValue {
   lockedAtUtc: string | null;
   authNotice: string | null;
   errorMessage: string | null;
-  login: (credentials: LoginRequest) => Promise<void>;
+  login: (credentials: LoginRequest) => Promise<AuthOfficer>;
   logout: () => Promise<void>;
   lockWorkstation: () => Promise<void>;
   unlockWorkstation: (password: string) => Promise<void>;
@@ -184,19 +184,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setErrorMessage(result.errorMessage);
   }, []);
 
-  const login = useCallback(async (credentials: LoginRequest) => {
+  const login = useCallback(async (credentials: LoginRequest): Promise<AuthOfficer> => {
     const response = await loginApi(credentials);
-    setStoredToken(response.token);
-    clearStoredIdleLocked();
-    setOfficer({
+    const nextOfficer: AuthOfficer = {
       ...response.officer,
       isActive: true,
-    });
+    };
+    setStoredToken(response.token);
+    clearStoredIdleLocked();
+    setOfficer(nextOfficer);
     setIsIdleLocked(false);
     setLockedAtUtc(null);
     setStatus("authenticated");
     setAuthNotice(null);
     setErrorMessage(null);
+    return nextOfficer;
   }, []);
 
   const logout = useCallback(async () => {

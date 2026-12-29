@@ -39,9 +39,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useOfficerAuth } from "@/hooks/useOfficerAuth";
+import { toast } from "@/hooks/use-toast";
 
 const PAGE_SIZE = 50;
+const ALL_FILTER_VALUE = "__all__";
 
 type LoadResult =
   | { ok: true; students: StudentWithFees[]; total: number }
@@ -129,6 +138,8 @@ export function CollectPage() {
         tag === "INPUT" ||
         tag === "TEXTAREA" ||
         tag === "SELECT" ||
+        target?.getAttribute("role") === "combobox" ||
+        Boolean(target?.closest('[data-slot="select-content"]')) ||
         target?.isContentEditable
       ) {
         return;
@@ -211,9 +222,16 @@ export function CollectPage() {
   }
 
   async function handleConfirmVoid(paymentId: string, reason: string): Promise<void> {
+    const target = voidTarget;
     await voidPaymentApi(paymentId, { reason });
     setLastReceiptNotice(null);
     await refresh();
+    toast({
+      title: "Payment voided",
+      description: target
+        ? `${target.fee.name} for ${target.student.fullName} reverted to UNPAID.`
+        : "Payment record voided and reverted to UNPAID.",
+    });
   }
 
   const pageStart = total === 0 ? 0 : offset + 1;
@@ -354,38 +372,52 @@ export function CollectPage() {
           }}
         />
         {isAdmin && (
-          <select
-            aria-label="Filter payment status by fee category"
-            value={selectedFeeId}
-            onChange={(e) => setSelectedFeeId(e.target.value)}
-            className="w-full sm:w-auto rounded-lg border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-[#101917] transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+          <Select
+            value={selectedFeeId || ALL_FILTER_VALUE}
+            onValueChange={(value) =>
+              setSelectedFeeId(value === ALL_FILTER_VALUE ? "" : value)
+            }
           >
-            <option value="">All Fee Categories</option>
-            {activeFeeOptions.map((fee) => (
-              <option key={fee.id} value={fee.id}>
-                {fee.name} ({fee.academicPeriod})
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter payment status by fee category"
+              className="w-full sm:w-[220px] bg-white"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_FILTER_VALUE}>All Fee Categories</SelectItem>
+              {activeFeeOptions.map((fee) => (
+                <SelectItem key={fee.id} value={fee.id}>
+                  {fee.name} ({fee.academicPeriod})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
-        <select
-          aria-label="Filter by academic period"
-          value={selectedPeriod}
-          onChange={(e) => {
-            const next = e.target.value;
+        <Select
+          value={selectedPeriod || ALL_FILTER_VALUE}
+          onValueChange={(value) => {
+            const next = value === ALL_FILTER_VALUE ? "" : value;
             setIsLoading(true);
             setOffset(0);
             setSelectedPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
           }}
-          className="w-full sm:w-auto rounded-lg border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-[#101917] transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
         >
-          <option value="">All Academic Periods</option>
-          {academicPeriods.map((period) => (
-            <option key={period} value={period}>
-              {period}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            aria-label="Filter by academic period"
+            className="w-full sm:w-[195px] bg-white"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_FILTER_VALUE}>All Academic Periods</SelectItem>
+            {academicPeriods.map((period) => (
+              <SelectItem key={period} value={period}>
+                {period}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {!isLoading && !loadError && (
           <span className="inline-flex shrink-0 items-center rounded-full border border-[#e2e7e4] bg-[#f1f4f2] px-3 py-1 font-mono text-xs font-medium text-[#4a5854]">
             {pageStart}–{pageEnd} / {total}
@@ -643,13 +675,19 @@ export function CollectPage() {
         targetFeeCategoryId={activeScopeFeeId}
         onClose={() => setActiveStudentId(null)}
         onConfirmPayment={handleConfirmPayment}
-        onPaymentSuccess={(student, receipt) =>
+        onPaymentSuccess={(student, receipt) => {
           setLastReceiptNotice({
             studentId: student.id,
             studentName: student.fullName,
             receipt,
-          })
-        }
+          });
+          const controlNumbers = receipt.payments.map((p) => p.controlNumber).join(", ");
+          toast({
+            variant: "success",
+            title: "Payment recorded",
+            description: `${student.fullName} — ${formatPhp(receipt.totalCentavos)} (${controlNumbers})`,
+          });
+        }}
         onOpenVoid={(st, fee) => setVoidTarget({ student: st, fee })}
       />
 

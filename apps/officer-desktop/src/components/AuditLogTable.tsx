@@ -7,8 +7,16 @@ import {
 import { AlertCircle, ChevronLeft, ChevronRight, ClipboardList, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiClientError, getAuditLogsApi } from "../api/client";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const PAGE_SIZE = 20;
+const ALL_EVENT_TYPES = "__all__";
 
 const EVENT_TYPES: AuditEventType[] = [
   "PAYMENT_RECORDED",
@@ -167,23 +175,29 @@ export function AuditLogTable({ refreshSignal }: AuditLogTableProps) {
               {total} event{total === 1 ? "" : "s"}
             </span>
           )}
-          <select
-            aria-label="Filter audit logs by event type"
-            value={eventType}
-            onChange={(e) => {
+          <Select
+            value={eventType || ALL_EVENT_TYPES}
+            onValueChange={(value) => {
               setIsLoading(true);
-              setEventType(e.target.value);
+              setEventType(value === ALL_EVENT_TYPES ? "" : value);
               setOffset(0);
             }}
-            className="rounded-lg border border-slate-300/90 bg-white px-3 py-1.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
           >
-            <option value="">All Event Types</option>
-            {EVENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter audit logs by event type"
+              className="w-full sm:w-[210px] bg-white"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_EVENT_TYPES}>All Event Types</SelectItem>
+              {EVENT_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {type}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

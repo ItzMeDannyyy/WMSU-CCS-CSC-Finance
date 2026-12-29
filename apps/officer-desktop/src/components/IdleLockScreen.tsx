@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useOfficerAuth } from "@/hooks/useOfficerAuth";
+import { toast } from "@/hooks/use-toast";
 
 export function IdleLockScreen() {
   const { officer, lockedAtUtc, unlockWorkstation } = useOfficerAuth();
@@ -65,6 +66,11 @@ export function IdleLockScreen() {
     setIsPending(true);
     try {
       await unlockWorkstation(password);
+      toast({
+        variant: "success",
+        title: "Workstation unlocked",
+        description: `Session resumed for ${officer?.fullName ?? "officer"}.`,
+      });
       setPassword("");
       setShowPassword(false);
       setUnlockOpen(false);

@@ -25,6 +25,16 @@ import { ApiClientError, createFeeApi, listFeesApi, updateFeeApi } from "../api/
 import { FeeFormModal } from "../components/FeeFormModal";
 import { PasswordConfirmModal } from "../components/PasswordConfirmModal";
 import { useOfficerAuth } from "../hooks/useOfficerAuth";
+import { toast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ALL_PERIODS = "__all__";
 
 type LoadResult =
   | { ok: true; fees: FeeCategoryRecord[]; academicPeriods: AcademicPeriod[] }
@@ -177,11 +187,16 @@ export function FeesPage() {
     }
 
     try {
-      await createFeeApi({ ...input, confirmationToken: token });
+      const res = await createFeeApi({ ...input, confirmationToken: token });
       setFeeCreateConfirmation(null);
       setCreateModalError(null);
       setActionError(null);
       await refresh();
+      toast({
+        variant: "success",
+        title: "Fee category created",
+        description: `${res.fee.name} (${res.fee.academicPeriod}) — ${formatPhp(res.fee.amountCentavos)}.`,
+      });
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
         handleRequirePasswordConfirm(input);
@@ -207,7 +222,7 @@ export function FeesPage() {
 
     setFeeCreateConfirmation(nextConfirmation);
     try {
-      await createFeeApi({
+      const res = await createFeeApi({
         ...activeGate.pendingInput,
         confirmationToken: nextConfirmation.token,
       });
@@ -217,6 +232,11 @@ export function FeesPage() {
       setPasswordGate(null);
       setModalState(null);
       await refresh();
+      toast({
+        variant: "success",
+        title: "Fee category created",
+        description: `${res.fee.name} (${res.fee.academicPeriod}) — ${formatPhp(res.fee.amountCentavos)}.`,
+      });
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
         setFeeCreateConfirmation(null);
@@ -232,9 +252,14 @@ export function FeesPage() {
   }
 
   async function handleUpdate(id: string, input: UpdateFeeRequest) {
-    await updateFeeApi(id, input);
+    const res = await updateFeeApi(id, input);
     setActionError(null);
     await refresh();
+    toast({
+      variant: "success",
+      title: "Fee category updated",
+      description: `${res.fee.name} (${res.fee.academicPeriod}) — ${formatPhp(res.fee.amountCentavos)}.`,
+    });
   }
 
   async function handleToggleActive(target: FeeCategoryRecord) {
@@ -242,7 +267,14 @@ export function FeesPage() {
     setActionError(null);
     setTogglingId(target.id);
     try {
-      await handleUpdate(target.id, { isActive: !target.isActive });
+      const res = await updateFeeApi(target.id, { isActive: !target.isActive });
+      setActionError(null);
+      await refresh();
+      toast({
+        variant: "success",
+        title: res.fee.isActive ? "Fee category reactivated" : "Fee category deactivated",
+        description: `${res.fee.name} (${res.fee.academicPeriod}).`,
+      });
     } catch (err) {
       setActionError(
         err instanceof ApiClientError
@@ -305,23 +337,26 @@ export function FeesPage() {
           >
             Academic Period
           </label>
-          <select
-            id="period-filter"
-            value={selectedPeriod}
-            onChange={(e) => {
-              const next = e.target.value;
+          <Select
+            value={selectedPeriod || ALL_PERIODS}
+            onValueChange={(value) => {
+              const next = value === ALL_PERIODS ? "" : value;
               setIsLoading(true);
               setSelectedPeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
             }}
-            className="rounded-lg border border-slate-300/90 bg-white px-3 py-1.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
           >
-            <option value="">All Academic Periods</option>
-            {academicPeriods.map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="period-filter" className="w-[200px] bg-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_PERIODS}>All Academic Periods</SelectItem>
+              {academicPeriods.map((period) => (
+                <SelectItem key={period} value={period}>
+                  {period}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#e2e7e4] bg-[#f6f7f6] px-3 py-1.5 text-xs font-medium text-[#4a5854] transition hover:bg-[#edf1ee]">

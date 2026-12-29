@@ -9,6 +9,14 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ApiClientError, importStudentsCsvApi } from "../api/client";
+import { toast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface CsvImportPanelProps {
   onImportComplete: () => Promise<void>;
@@ -84,6 +92,12 @@ export function CsvImportPanel({ onImportComplete }: CsvImportPanelProps) {
       const response = await importStudentsCsvApi({ csvText, duplicatePolicy });
       setResult(response);
       await onImportComplete();
+      const { inserted, updated, skipped, failed } = response.summary;
+      toast({
+        variant: failed > 0 ? "default" : "success",
+        title: "Roster import completed",
+        description: `Inserted ${inserted}, updated ${updated}, skipped ${skipped}${failed > 0 ? `, failed ${failed}` : ""}.`,
+      });
     } catch (err) {
       if (err instanceof ApiClientError) {
         setErrorMessage(err.message);
@@ -199,16 +213,22 @@ export function CsvImportPanel({ onImportComplete }: CsvImportPanelProps) {
           >
             Duplicate student_id Policy
           </label>
-          <select
-            id="csv-duplicate-policy"
+          <Select
             value={duplicatePolicy}
             disabled={isPending}
-            onChange={(e) => setDuplicatePolicy(e.target.value as "skip" | "update")}
-            className="w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:opacity-60"
+            onValueChange={(value) => setDuplicatePolicy(value as "skip" | "update")}
           >
-            <option value="skip">Skip existing students</option>
-            <option value="update">Update existing names/emails</option>
-          </select>
+            <SelectTrigger
+              id="csv-duplicate-policy"
+              className="w-full sm:min-w-[240px] bg-white"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="skip">Skip existing students</SelectItem>
+              <SelectItem value="update">Update existing names/emails</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <button

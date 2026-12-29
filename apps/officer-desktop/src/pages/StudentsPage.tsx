@@ -22,6 +22,7 @@ import {
 import { CsvImportPanel } from "../components/CsvImportPanel";
 import { StudentFormModal } from "../components/StudentFormModal";
 import { StudentSearchBar } from "../components/StudentSearchBar";
+import { toast } from "@/hooks/use-toast";
 
 const PAGE_SIZE = 50;
 
@@ -106,13 +107,23 @@ export function StudentsPage() {
   }, [debouncedQuery, offset]);
 
   async function handleCreate(input: CreateStudentRequest) {
-    await createStudentApi(input);
+    const res = await createStudentApi(input);
     await refresh();
+    toast({
+      variant: "success",
+      title: "Student added",
+      description: `${res.student.fullName} (${res.student.studentId}) added to roster.`,
+    });
   }
 
   async function handleUpdate(id: string, input: UpdateStudentRequest) {
-    await updateStudentApi(id, input);
+    const res = await updateStudentApi(id, input);
     await refresh();
+    toast({
+      variant: "success",
+      title: "Student updated",
+      description: `${res.student.fullName} (${res.student.studentId}) record saved.`,
+    });
   }
 
   const pageStart = total === 0 ? 0 : offset + 1;

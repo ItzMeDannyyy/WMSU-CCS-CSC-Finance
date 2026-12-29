@@ -6,6 +6,15 @@ import {
   type PortalLookupResponse,
 } from "@csc/shared";
 import { ArrowLeft, CheckCircle2, Clock, Loader2, Printer } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ALL_PERIODS = "__all__";
 
 interface StudentStatusCardProps {
   data: PortalLookupResponse;
@@ -105,23 +114,30 @@ export function StudentStatusCard({
                   <label htmlFor="portal-period" className="sr-only">
                     Filter by academic period
                   </label>
-                  <select
-                    id="portal-period"
-                    value={selectedPeriod}
+                  <Select
+                    value={selectedPeriod || ALL_PERIODS}
                     disabled={isFiltering}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onValueChange={(value) => {
+                      const next = value === ALL_PERIODS ? "" : value;
                       onChangePeriod(next === "" ? "" : isAcademicPeriod(next) ? next : "");
                     }}
-                    className="rounded-lg border border-slate-300/90 bg-white px-2.5 py-1.5 text-xs text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
                   >
-                    <option value="">All Academic Periods</option>
-                    {data.academicPeriods.map((period) => (
-                      <option key={period} value={period}>
-                        {period}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="portal-period"
+                      size="sm"
+                      className="min-w-[175px] bg-white text-xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_PERIODS}>All Academic Periods</SelectItem>
+                      {data.academicPeriods.map((period) => (
+                        <SelectItem key={period} value={period}>
+                          {period}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
             </div>

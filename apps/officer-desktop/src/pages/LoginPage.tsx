@@ -12,6 +12,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiClientError } from "../api/client";
+import { toast } from "@/hooks/use-toast";
 import { useOfficerAuth } from "../hooks/useOfficerAuth";
 
 interface FieldErrors {
@@ -68,7 +69,12 @@ export function LoginPage() {
     setIsPending(true);
 
     try {
-      await login({ username: trimmedUsername, password });
+      const loggedIn = await login({ username: trimmedUsername, password });
+      toast({
+        variant: "success",
+        title: "Signed in",
+        description: `Welcome back, ${loggedIn.fullName}.`,
+      });
       navigate(fromPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {

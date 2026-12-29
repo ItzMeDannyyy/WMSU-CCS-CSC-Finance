@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { RequireAdmin, RequireAuth } from "./components/AuthGuard";
+import { Toaster } from "./components/ui/toaster";
 import { AuthProvider } from "./hooks/useOfficerAuth";
 import { AuditPage } from "./pages/AuditPage";
 import { CollectPage } from "./pages/CollectPage";
@@ -96,6 +97,7 @@ export function App() {
           />
           <Route path="*" element={<Navigate to="/collect" replace />} />
         </Routes>
+        <Toaster />
       </AuthProvider>
     </BrowserRouter>
   );

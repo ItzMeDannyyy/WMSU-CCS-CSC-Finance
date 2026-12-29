@@ -9,6 +9,13 @@ import {
 import { AlertCircle, Info, Loader2, Pencil, Save, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiClientError } from "../api/client";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface OfficerFormModalProps {
   mode: "create" | "edit";
@@ -54,7 +61,12 @@ export function OfficerFormModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isPending) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !isPending &&
+        !document.querySelector('[data-slot="select-content"][data-state="open"]')
+      ) {
         onClose();
       }
     }
@@ -263,17 +275,23 @@ export function OfficerFormModal({
             <label htmlFor="modal-role" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Assigned Role
             </label>
-            <select
-              id="modal-role"
+            <Select
               value={role}
-              onChange={(e) => setRole(e.target.value as OfficerRole)}
               disabled={isPending || isSelf}
-              aria-invalid={Boolean(fieldErrors.role)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
+              onValueChange={(value) => setRole(value as OfficerRole)}
             >
-              <option value="COUNCIL_COLLECTOR">Council Collector</option>
-              <option value="FINANCE_ADMIN">Finance Admin</option>
-            </select>
+              <SelectTrigger
+                id="modal-role"
+                aria-invalid={Boolean(fieldErrors.role)}
+                className="w-full bg-white"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="COUNCIL_COLLECTOR">Council Collector</SelectItem>
+                <SelectItem value="FINANCE_ADMIN">Finance Admin</SelectItem>
+              </SelectContent>
+            </Select>
             {isSelf && (
               <p className="mt-1 text-xs text-[#5e6d69]">
                 You cannot demote your own Finance Admin role.
@@ -292,22 +310,27 @@ export function OfficerFormModal({
               >
                 Assigned Fee Category
               </label>
-              <select
-                id="modal-assigned-fee"
+              <Select
                 value={assignedFeeCategoryId}
-                onChange={(e) => setAssignedFeeCategoryId(e.target.value)}
-                disabled={isPending}
-                aria-invalid={Boolean(fieldErrors.assignedFeeCategoryId)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+                disabled={isPending || feeOptions.length === 0}
+                onValueChange={setAssignedFeeCategoryId}
               >
-                <option value="">Select fee category to collect...</option>
-                {feeOptions.map((fee) => (
-                  <option key={fee.id} value={fee.id}>
-                    {fee.name} — {fee.academicPeriod} ({formatPhp(fee.amountCentavos)})
-                    {fee.isActive ? "" : " (Inactive)"}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id="modal-assigned-fee"
+                  aria-invalid={Boolean(fieldErrors.assignedFeeCategoryId)}
+                  className="w-full bg-white"
+                >
+                  <SelectValue placeholder="Select fee category to collect..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {feeOptions.map((fee) => (
+                    <SelectItem key={fee.id} value={fee.id}>
+                      {fee.name} — {fee.academicPeriod} ({formatPhp(fee.amountCentavos)})
+                      {fee.isActive ? "" : " (Inactive)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <p className="mt-1 text-xs text-[#5e6d69]">
                 This collector can only record payments for the selected fee category.
               </p>

@@ -11,6 +11,13 @@ import {
 import { AlertCircle, Info, Loader2, Pencil, Plus, Save, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiClientError } from "../api/client";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface FeeFormModalProps {
   mode: "create" | "edit";
@@ -56,7 +63,12 @@ export function FeeFormModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isPending) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !isPending &&
+        !document.querySelector('[data-slot="select-content"][data-state="open"]')
+      ) {
         onClose();
       }
     }
@@ -258,24 +270,30 @@ export function FeeFormModal({
             <label htmlFor="fee-period" className="mb-1.5 block text-sm font-medium text-[#101917]">
               Academic Period
             </label>
-            <select
-              id="fee-period"
+            <Select
               value={academicPeriod}
-              onChange={(e) => {
-                if (isAcademicPeriod(e.target.value)) {
-                  setAcademicPeriod(e.target.value);
+              disabled={isPending || mode === "edit"}
+              onValueChange={(value) => {
+                if (isAcademicPeriod(value)) {
+                  setAcademicPeriod(value);
                 }
               }}
-              disabled={isPending || mode === "edit"}
-              aria-invalid={Boolean(fieldErrors.academicPeriod)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#101917] focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"
             >
-              {ACADEMIC_PERIODS.map((period) => (
-                <option key={period} value={period}>
-                  {period}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="fee-period"
+                aria-invalid={Boolean(fieldErrors.academicPeriod)}
+                className="w-full bg-white"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ACADEMIC_PERIODS.map((period) => (
+                  <SelectItem key={period} value={period}>
+                    {period}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {fieldErrors.academicPeriod && (
               <p className="mt-1 text-xs font-medium text-rose-700">
                 {fieldErrors.academicPeriod}
