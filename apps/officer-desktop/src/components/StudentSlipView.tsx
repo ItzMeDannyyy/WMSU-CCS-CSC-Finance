@@ -1,5 +1,5 @@
 import { formatManilaDateTime, formatPhp, type StudentSlipPayload } from "@csc/shared";
-import { ReceiptText, ShieldCheck } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 
 interface StudentSlipViewProps {
   slip: StudentSlipPayload;
@@ -10,9 +10,11 @@ export function StudentSlipView({ slip }: StudentSlipViewProps) {
     <article className="mx-auto max-w-3xl rounded-2xl border border-[#e2e7e4] bg-white p-6 sm:p-10 shadow-md ring-1 ring-slate-900/[0.04] print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none print:ring-0">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#0e1b18] pb-5 print:border-slate-900">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#1e332d] bg-[#0e1b18] text-emerald-300 print:border-slate-900 print:bg-slate-900 print:text-white">
-            <ShieldCheck size={22} strokeWidth={1.9} aria-hidden="true" />
-          </div>
+          <img
+            src="/ccs-logo.svg"
+            alt="WMSU CCS Logo"
+            className="h-14 w-14 shrink-0 rounded-full"
+          />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5e6d69]">
               Western Mindanao State University

@@ -6,7 +6,6 @@ import {
   Lock,
   LogOut,
   Menu,
-  ShieldCheck,
   Tags,
   UserCog,
   Users,
@@ -147,9 +146,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <>
         <div className="flex items-center justify-between gap-3 border-b border-[#1e332d] px-5 py-5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-600/20 text-emerald-300">
-              <ShieldCheck size={18} strokeWidth={2} aria-hidden="true" />
-            </div>
+            <img
+              src="/ccs-logo.svg"
+              alt="WMSU CCS Logo"
+              className="h-10 w-10 shrink-0 rounded-full"
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-white">
                 WMSU-CCS CSC
@@ -228,9 +229,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#f6f7f6] text-[#101917] print:block print:bg-white">
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#1e332d] bg-[#0e1b18] px-4 py-3 text-white lg:hidden print:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-600/20 text-emerald-300">
-            <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
-          </div>
+          <img
+            src="/ccs-logo.svg"
+            alt="WMSU CCS Logo"
+            className="h-9 w-9 shrink-0 rounded-full"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight tracking-tight">
               WMSU-CCS CSC

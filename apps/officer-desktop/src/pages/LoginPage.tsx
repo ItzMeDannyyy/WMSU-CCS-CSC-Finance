@@ -99,9 +99,11 @@ export function LoginPage() {
     <div className="min-h-screen grid lg:grid-cols-12 bg-[#f6f7f6] text-[#101917]">
       <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#0e1b18] p-10 xl:p-14 text-white border-r border-[#1e332d]">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-600/20 text-emerald-300">
-            <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
-          </div>
+          <img
+            src="/ccs-logo.svg"
+            alt="WMSU CCS Logo"
+            className="h-11 w-11 shrink-0 rounded-full"
+          />
           <div>
             <p className="text-sm font-semibold tracking-tight text-white">WMSU-CCS CSC</p>
             <p className="text-xs text-emerald-100/60">Finance &amp; Fee Audit System</p>
@@ -167,9 +169,11 @@ export function LoginPage() {
       <main className="lg:col-span-7 flex items-center justify-center p-5 sm:p-10">
         <div className="w-full max-w-md space-y-5 animate-[fade-up_180ms_ease-out]">
           <div className="flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0e1b18] text-emerald-300">
-              <ShieldCheck size={20} strokeWidth={1.9} aria-hidden="true" />
-            </div>
+            <img
+              src="/ccs-logo.svg"
+              alt="WMSU CCS Logo"
+              className="h-11 w-11 shrink-0 rounded-full"
+            />
             <div>
               <p className="text-base font-semibold tracking-tight text-[#101917]">
                 WMSU-CCS CSC Finance

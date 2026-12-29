@@ -1,7 +1,6 @@
 import type { AcademicPeriod, PortalLookupResponse } from "@csc/shared";
 import {
   AlertCircle,
-  GraduationCap,
   Hash,
   Loader2,
   Mail,
@@ -119,9 +118,11 @@ export function PortalLookupPage() {
       <header className="border-b border-[#1e332d] bg-[#0e1b18] text-white print:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-600/20 text-emerald-300">
-              <GraduationCap size={19} strokeWidth={1.9} aria-hidden="true" />
-            </div>
+            <img
+              src="/ccs-logo.svg"
+              alt="WMSU CCS Logo"
+              className="h-10 w-10 shrink-0 rounded-full"
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-white">
                 WMSU-CCS CSC

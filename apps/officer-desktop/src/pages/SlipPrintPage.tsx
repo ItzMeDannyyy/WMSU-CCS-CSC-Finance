@@ -1,7 +1,7 @@
 import type { AuditSummarySlipPayload, StudentSlipPayload } from "@csc/shared";
 import { AlertCircle, ArrowLeft, Printer, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ApiClientError,
   getAuditSummarySlipApi,
@@ -70,7 +70,37 @@ async function loadSlip(
 export function SlipPrintPage({ mode }: SlipPrintPageProps) {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [state, setState] = useState<SlipLoadState>({ kind: "loading" });
+
+  const backTo = mode === "student" ? "/collect" : "/audit";
+  const backLabel = mode === "student" ? "Back to Collection" : "Back to Audit Ledger";
+  const maxWidthClass = mode === "student" ? "max-w-3xl" : "max-w-4xl";
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.key !== "Escape" ||
+        event.repeat ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      event.preventDefault();
+      navigate(backTo);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [backTo, navigate]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,10 +122,6 @@ export function SlipPrintPage({ mode }: SlipPrintPageProps) {
     }
   }, [mode, id, searchParams]);
 
-  const backTo = mode === "student" ? "/collect" : "/audit";
-  const backLabel = mode === "student" ? "Back to Collection" : "Back to Audit Ledger";
-  const maxWidthClass = mode === "student" ? "max-w-3xl" : "max-w-4xl";
-
   return (
     <div className="space-y-5 animate-[fade-up_160ms_ease-out]">
       <div
@@ -107,6 +133,9 @@ export function SlipPrintPage({ mode }: SlipPrintPageProps) {
         >
           <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           <span>{backLabel}</span>
+          <kbd className="ml-1 hidden sm:inline rounded border border-slate-300 bg-[#f6f7f6] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5e6d69]">
+            Esc
+          </kbd>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
