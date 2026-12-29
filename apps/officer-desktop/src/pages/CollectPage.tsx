@@ -7,6 +7,7 @@ import {
   type FeeCategoryRecord,
   type StudentFeeStatusItem,
   type StudentWithFees,
+  type VerifyAdminPasswordResponse,
 } from "@csc/shared";
 import {
   AlertCircle,
@@ -28,6 +29,7 @@ import {
   recordPaymentsApi,
   voidPaymentApi,
 } from "@/api/client";
+import { PasswordConfirmModal } from "@/components/PasswordConfirmModal";
 import { PaymentConfirmDialog } from "@/components/PaymentConfirmDialog";
 import { StudentSearchBar } from "@/components/StudentSearchBar";
 import { VoidPaymentModal } from "@/components/VoidPaymentModal";
@@ -114,6 +116,11 @@ export function CollectPage() {
     student: StudentWithFees;
     fee: StudentFeeStatusItem;
   } | null>(null);
+  const [voidPasswordGate, setVoidPasswordGate] = useState<{
+    paymentId: string;
+    reason: string;
+  } | null>(null);
+  const [voidExternalError, setVoidExternalError] = useState<string | null>(null);
 
   const activeScopeFeeId = isAdmin
     ? selectedFeeId || null
@@ -221,17 +228,41 @@ export function CollectPage() {
     return res;
   }
 
-  async function handleConfirmVoid(paymentId: string, reason: string): Promise<void> {
+  function handleRequestVoidConfirm(paymentId: string, reason: string) {
+    setVoidExternalError(null);
+    setVoidPasswordGate({ paymentId, reason });
+  }
+
+  async function handleVoidPasswordConfirmed(confirmation: VerifyAdminPasswordResponse) {
+    if (!voidPasswordGate) return;
     const target = voidTarget;
-    await voidPaymentApi(paymentId, { reason });
-    setLastReceiptNotice(null);
-    await refresh();
-    toast({
-      title: "Payment voided",
-      description: target
-        ? `${target.fee.name} for ${target.student.fullName} reverted to UNPAID.`
-        : "Payment record voided and reverted to UNPAID.",
-    });
+    try {
+      await voidPaymentApi(voidPasswordGate.paymentId, {
+        reason: voidPasswordGate.reason,
+        confirmationToken: confirmation.confirmationToken,
+      });
+      setLastReceiptNotice(null);
+      setVoidPasswordGate(null);
+      setVoidTarget(null);
+      setVoidExternalError(null);
+      await refresh();
+      toast({
+        title: "Payment voided",
+        description: target
+          ? `${target.fee.name} for ${target.student.fullName} reverted to UNPAID.`
+          : "Payment record voided and reverted to UNPAID.",
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+        throw err;
+      }
+      setVoidPasswordGate(null);
+      setVoidExternalError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Unable to void payment. Check connection and retry."
+      );
+    }
   }
 
   const pageStart = total === 0 ? 0 : offset + 1;
@@ -695,8 +726,25 @@ export function CollectPage() {
         <VoidPaymentModal
           student={voidTarget.student}
           fee={voidTarget.fee}
-          onClose={() => setVoidTarget(null)}
-          onConfirmVoid={handleConfirmVoid}
+          externalError={voidExternalError}
+          onClearExternalError={() => setVoidExternalError(null)}
+          onClose={() => {
+            setVoidTarget(null);
+            setVoidPasswordGate(null);
+            setVoidExternalError(null);
+          }}
+          onRequestVoidConfirm={handleRequestVoidConfirm}
+        />
+      )}
+
+      {voidPasswordGate && voidTarget && (
+        <PasswordConfirmModal
+          officerUsername={officer?.username}
+          tone="rose"
+          confirmLabel="Verify & Void Payment"
+          description={`Enter your Finance Head password to void ${voidTarget.fee.name} (${formatPhp(voidTarget.fee.amountCentavos)}) for ${voidTarget.student.fullName} (Control No: ${voidTarget.fee.controlNumber ?? "—"}).`}
+          onCancel={() => setVoidPasswordGate(null)}
+          onConfirmed={handleVoidPasswordConfirmed}
         />
       )}
     </div>

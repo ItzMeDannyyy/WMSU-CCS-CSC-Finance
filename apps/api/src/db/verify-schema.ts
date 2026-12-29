@@ -12,9 +12,13 @@ const REQUIRED_INDEXES = [
   "idx_officer_sessions_officer_id",
   "idx_officer_fee_assignments_fee_category_id",
   "idx_audit_logs_created_at_desc",
+  "ux_officers_student_id",
+  "ux_officers_school_email",
 ] as const;
 const REQUIRED_CONSTRAINTS = [
   "officers_role_check",
+  "officers_student_id_format_check",
+  "officers_school_email_format_check",
   "fee_categories_amount_positive_check",
   "payments_amount_positive_check",
   "payments_status_check",

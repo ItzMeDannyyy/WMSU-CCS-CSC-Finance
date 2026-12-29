@@ -8,7 +8,7 @@ import type {
   SessionLockResponse,
 } from "@csc/shared";
 import bcrypt from "bcryptjs";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { feeCategories, officerFeeAssignments, officerSessions, officers } from "../db/schema.js";
 import { env } from "../env.js";
@@ -35,6 +35,8 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
       id: officers.id,
       username: officers.username,
       fullName: officers.fullName,
+      studentId: officers.studentId,
+      schoolEmail: officers.schoolEmail,
       passwordHash: officers.passwordHash,
       role: officers.role,
       isActive: officers.isActive,
@@ -45,14 +47,14 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
     .from(officers)
     .leftJoin(officerFeeAssignments, eq(officerFeeAssignments.officerId, officers.id))
     .leftJoin(feeCategories, eq(feeCategories.id, officerFeeAssignments.feeCategoryId))
-    .where(eq(officers.username, input.username))
+    .where(or(eq(officers.username, input.username), eq(officers.schoolEmail, input.username)))
     .limit(1);
 
   const hashToCompare = officer ? officer.passwordHash : DUMMY_PASSWORD_HASH;
   const passwordMatches = await bcrypt.compare(input.password, hashToCompare);
 
   if (!officer || !passwordMatches || !officer.isActive) {
-    throw new AppError(401, "UNAUTHORIZED", "Invalid username or password");
+    throw new AppError(401, "UNAUTHORIZED", "Invalid school email, username, or password");
   }
 
   const rawToken = crypto.randomBytes(32).toString("hex");
@@ -71,6 +73,8 @@ export async function loginOfficer(input: LoginRequest): Promise<LoginResponse> 
       id: officer.id,
       username: officer.username,
       fullName: officer.fullName,
+      studentId: officer.studentId ?? null,
+      schoolEmail: officer.schoolEmail ?? null,
       role: asOfficerRole(officer.role),
       assignedFeeCategoryId: officer.assignedFeeCategoryId ?? null,
       assignedFeeCategoryName: officer.assignedFeeCategoryName ?? null,
@@ -98,6 +102,8 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       officerId: officers.id,
       username: officers.username,
       fullName: officers.fullName,
+      studentId: officers.studentId,
+      schoolEmail: officers.schoolEmail,
       role: officers.role,
       isActive: officers.isActive,
       assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
@@ -131,6 +137,8 @@ export async function authenticateBearerToken(rawToken: string): Promise<Authent
       id: row.officerId,
       username: row.username,
       fullName: row.fullName,
+      studentId: row.studentId ?? null,
+      schoolEmail: row.schoolEmail ?? null,
       role: asOfficerRole(row.role),
       isActive: row.isActive,
       assignedFeeCategoryId: row.assignedFeeCategoryId ?? null,

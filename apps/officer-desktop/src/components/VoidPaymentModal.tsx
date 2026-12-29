@@ -4,30 +4,35 @@ import {
   type StudentFeeStatusItem,
   type StudentWithFees,
 } from "@csc/shared";
-import { AlertCircle, Ban, Loader2, X } from "lucide-react";
+import { AlertCircle, Ban, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiClientError } from "../api/client";
 
 interface VoidPaymentModalProps {
   student: StudentWithFees;
   fee: StudentFeeStatusItem;
+  externalError?: string | null;
+  onClearExternalError?: () => void;
   onClose: () => void;
-  onConfirmVoid: (paymentId: string, reason: string) => Promise<void>;
+  onRequestVoidConfirm: (paymentId: string, reason: string) => void;
 }
 
 export function VoidPaymentModal({
   student,
   fee,
+  externalError = null,
+  onClearExternalError,
   onClose,
-  onConfirmVoid,
+  onRequestVoidConfirm,
 }: VoidPaymentModalProps) {
   const [reason, setReason] = useState("");
-  const [isPending, setIsPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isPending) {
+      if (
+        event.key === "Escape" &&
+        !document.querySelector('[data-password-confirm-modal="true"]')
+      ) {
         onClose();
       }
     }
@@ -35,11 +40,11 @@ export function VoidPaymentModal({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isPending, onClose]);
+  }, [onClose]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending || !fee.paymentId) return;
+    if (!fee.paymentId) return;
 
     const trimmed = reason.trim();
     if (trimmed.length < 5) {
@@ -48,19 +53,8 @@ export function VoidPaymentModal({
     }
 
     setErrorMessage(null);
-    setIsPending(true);
-    try {
-      await onConfirmVoid(fee.paymentId, trimmed);
-      onClose();
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Unable to void payment. Check connection and retry.");
-      }
-    } finally {
-      setIsPending(false);
-    }
+    onClearExternalError?.();
+    onRequestVoidConfirm(fee.paymentId, trimmed);
   }
 
   return (
@@ -70,7 +64,7 @@ export function VoidPaymentModal({
       aria-modal="true"
       aria-labelledby="void-modal-title"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !isPending) {
+        if (event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -88,7 +82,6 @@ export function VoidPaymentModal({
           <button
             type="button"
             aria-label="Close modal"
-            disabled={isPending}
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:opacity-50"
           >
@@ -96,7 +89,7 @@ export function VoidPaymentModal({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           <div className="space-y-1.5 rounded-xl border border-[#e2e7e4] bg-[#f6f7f6] p-4 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-[#101917]">{fee.name}</span>
@@ -124,7 +117,7 @@ export function VoidPaymentModal({
             re-collected if needed.
           </p>
 
-          {errorMessage && (
+          {(errorMessage ?? externalError) && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
@@ -135,7 +128,7 @@ export function VoidPaymentModal({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{errorMessage}</span>
+              <span>{errorMessage ?? externalError}</span>
             </div>
           )}
 
@@ -151,8 +144,7 @@ export function VoidPaymentModal({
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              disabled={isPending}
-              aria-invalid={Boolean(errorMessage)}
+              aria-invalid={Boolean(errorMessage ?? externalError)}
               placeholder="Explain why this payment is being voided (min. 5 characters)..."
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#101917] placeholder:text-slate-400 transition focus:border-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-700/20 disabled:bg-slate-50"
             />
@@ -162,22 +154,16 @@ export function VoidPaymentModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={isPending}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:opacity-60"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#4a5854] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-700 focus:ring-offset-1"
             >
-              {isPending ? (
-                <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Ban size={16} strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{isPending ? "Voiding..." : "Confirm Void"}</span>
+              <Ban size={16} strokeWidth={2} aria-hidden="true" />
+              <span>Continue to Confirm</span>
             </button>
           </div>
         </form>

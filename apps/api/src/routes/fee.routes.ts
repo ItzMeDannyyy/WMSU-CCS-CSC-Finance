@@ -11,7 +11,9 @@ import { feePasswordConfirmRateLimiter } from "../middleware/rateLimit.js";
 import { requireAdmin, requireOfficer } from "../middleware/requireAuth.js";
 import { createFee, listFees, updateFee } from "../services/fee.service.js";
 import {
+  assertAdminConfirmationTokenValid,
   assertFeeCreateTokenValid,
+  consumeAdminConfirmationToken,
   consumeFeeCreateToken,
   verifyFinanceHeadPasswordForFeeCreate,
 } from "../services/feeConfirmation.service.js";
@@ -73,7 +75,14 @@ feeRouter.patch("/:id", requireOfficer, requireAdmin, async (req, res, next) => 
     }
     const feeId = uuidSchema.parse(req.params["id"]);
     const input = updateFeeSchema.parse(req.body);
+    assertAdminConfirmationTokenValid(
+      req.auth.officer.id,
+      req.auth.sessionId,
+      input.confirmationToken,
+      "updating or changing the status of a fee category"
+    );
     const result = await updateFee(feeId, input, req.auth.officer.id);
+    consumeAdminConfirmationToken(input.confirmationToken);
     res.status(200).json(result);
   } catch (err) {
     next(err);

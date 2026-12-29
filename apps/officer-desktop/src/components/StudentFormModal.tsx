@@ -1,7 +1,7 @@
 import type {
   CreateStudentRequest,
   StudentWithFees,
-  UpdateStudentRequest,
+  UpdateStudentFormInput,
 } from "@csc/shared";
 import { AlertCircle, Loader2, Pencil, Save, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -10,9 +10,12 @@ import { ApiClientError } from "../api/client";
 interface StudentFormModalProps {
   mode: "create" | "edit";
   student: StudentWithFees | null;
+  externalError?: string | null;
+  onClearExternalError?: () => void;
+  onRequestUpdateConfirm?: (student: StudentWithFees, input: UpdateStudentFormInput) => void;
   onClose: () => void;
   onCreate: (input: CreateStudentRequest) => Promise<void>;
-  onUpdate: (id: string, input: UpdateStudentRequest) => Promise<void>;
+  onUpdate: (id: string, input: UpdateStudentFormInput) => Promise<void>;
 }
 
 interface FieldErrors {
@@ -24,6 +27,9 @@ interface FieldErrors {
 export function StudentFormModal({
   mode,
   student,
+  externalError = null,
+  onClearExternalError,
+  onRequestUpdateConfirm,
   onClose,
   onCreate,
   onUpdate,
@@ -37,7 +43,12 @@ export function StudentFormModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isPending) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !isPending &&
+        !document.querySelector('[data-password-confirm-modal="true"]')
+      ) {
         onClose();
       }
     }
@@ -53,6 +64,7 @@ export function StudentFormModal({
 
     setFieldErrors({});
     setFormError(null);
+    onClearExternalError?.();
 
     const localErrors: FieldErrors = {};
     const trimmedId = studentId.trim().toUpperCase();
@@ -74,6 +86,21 @@ export function StudentFormModal({
       return;
     }
 
+    if (mode === "edit" && student) {
+      const payload: UpdateStudentFormInput = {};
+      if (trimmedName !== student.fullName) payload.fullName = trimmedName;
+      if (trimmedEmail !== student.schoolEmail) payload.schoolEmail = trimmedEmail;
+
+      if (Object.keys(payload).length === 0) {
+        setFormError("No changes detected. Update full name or school email.");
+        return;
+      }
+      if (onRequestUpdateConfirm) {
+        onRequestUpdateConfirm(student, payload);
+        return;
+      }
+    }
+
     setIsPending(true);
     try {
       if (mode === "create") {
@@ -83,7 +110,7 @@ export function StudentFormModal({
           schoolEmail: trimmedEmail,
         });
       } else if (student) {
-        const payload: UpdateStudentRequest = {};
+        const payload: UpdateStudentFormInput = {};
         if (trimmedName !== student.fullName) payload.fullName = trimmedName;
         if (trimmedEmail !== student.schoolEmail) payload.schoolEmail = trimmedEmail;
 
@@ -157,7 +184,7 @@ export function StudentFormModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="p-6 space-y-4">
-          {formError && (
+          {(formError ?? externalError) && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
@@ -168,7 +195,7 @@ export function StudentFormModal({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{formError}</span>
+              <span>{formError ?? externalError}</span>
             </div>
           )}
 

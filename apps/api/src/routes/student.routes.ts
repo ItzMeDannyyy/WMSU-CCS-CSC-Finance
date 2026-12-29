@@ -9,6 +9,10 @@ import { Router } from "express";
 import { AppError } from "../middleware/errorHandler.js";
 import { requireAdmin, requireOfficer } from "../middleware/requireAuth.js";
 import {
+  assertAdminConfirmationTokenValid,
+  consumeAdminConfirmationToken,
+} from "../services/feeConfirmation.service.js";
+import {
   createStudent,
   importStudentsCsv,
   listStudents,
@@ -60,7 +64,14 @@ studentRouter.patch("/:id", requireOfficer, requireAdmin, async (req, res, next)
     }
     const studentUuid = uuidSchema.parse(req.params["id"]);
     const input = updateStudentSchema.parse(req.body);
+    assertAdminConfirmationTokenValid(
+      req.auth.officer.id,
+      req.auth.sessionId,
+      input.confirmationToken,
+      "updating a student record"
+    );
     const result = await updateStudent(studentUuid, input, req.auth.officer.id);
+    consumeAdminConfirmationToken(input.confirmationToken);
     res.status(200).json(result);
   } catch (err) {
     next(err);

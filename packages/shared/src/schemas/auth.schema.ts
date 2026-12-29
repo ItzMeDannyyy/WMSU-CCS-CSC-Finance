@@ -5,8 +5,8 @@ export const loginRequestSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(1, "Username is required")
-    .max(64, "Username must be at most 64 characters")
+    .min(1, "School email or username is required")
+    .max(255, "School email or username must be at most 255 characters")
     .transform((value) => value.toLowerCase()),
   password: z
     .string()
@@ -20,6 +20,8 @@ export interface LoginOfficer {
   id: string;
   username: string;
   fullName: string;
+  studentId: string | null;
+  schoolEmail: string | null;
   role: OfficerRole;
   assignedFeeCategoryId: string | null;
   assignedFeeCategoryName: string | null;

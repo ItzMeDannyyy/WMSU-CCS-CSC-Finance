@@ -6,7 +6,7 @@ import {
   type AcademicPeriod,
   type CreateFeeFormInput,
   type FeeCategoryRecord,
-  type UpdateFeeRequest,
+  type UpdateFeeFormInput,
 } from "@csc/shared";
 import { AlertCircle, Info, Loader2, Pencil, Plus, Save, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -26,10 +26,11 @@ interface FeeFormModalProps {
   hasPasswordConfirmation?: boolean;
   externalError?: string | null;
   onRequirePasswordConfirm?: (input: CreateFeeFormInput) => void;
+  onRequestUpdateConfirm?: (fee: FeeCategoryRecord, input: UpdateFeeFormInput) => void;
   onClearExternalError?: () => void;
   onClose: () => void;
   onCreate: (input: CreateFeeFormInput) => Promise<void>;
-  onUpdate: (id: string, input: UpdateFeeRequest) => Promise<void>;
+  onUpdate: (id: string, input: UpdateFeeFormInput) => Promise<void>;
 }
 
 interface FieldErrors {
@@ -45,6 +46,7 @@ export function FeeFormModal({
   hasPasswordConfirmation = false,
   externalError = null,
   onRequirePasswordConfirm,
+  onRequestUpdateConfirm,
   onClearExternalError,
   onClose,
   onCreate,
@@ -67,6 +69,7 @@ export function FeeFormModal({
         event.key === "Escape" &&
         !event.defaultPrevented &&
         !isPending &&
+        !document.querySelector('[data-password-confirm-modal="true"]') &&
         !document.querySelector('[data-slot="select-content"][data-state="open"]')
       ) {
         onClose();
@@ -117,12 +120,27 @@ export function FeeFormModal({
       return;
     }
 
+    if (mode === "edit" && fee) {
+      const payload: UpdateFeeFormInput = {};
+      if (trimmedName !== fee.name) payload.name = trimmedName;
+      if (parsedCentavos !== fee.amountCentavos) payload.amountCentavos = parsedCentavos;
+
+      if (Object.keys(payload).length === 0) {
+        setFormError("No changes detected. Update the fee name or fixed amount.");
+        return;
+      }
+      if (onRequestUpdateConfirm) {
+        onRequestUpdateConfirm(fee, payload);
+        return;
+      }
+    }
+
     setIsPending(true);
     try {
       if (mode === "create") {
         await onCreate(createPayload);
       } else if (fee) {
-        const payload: UpdateFeeRequest = {};
+        const payload: UpdateFeeFormInput = {};
         if (trimmedName !== fee.name) payload.name = trimmedName;
         if (parsedCentavos !== fee.amountCentavos) payload.amountCentavos = parsedCentavos;
 

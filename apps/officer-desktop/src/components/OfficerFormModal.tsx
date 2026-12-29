@@ -1,10 +1,14 @@
 import {
+  WMSU_SCHOOL_EMAIL_ERROR,
+  WMSU_SCHOOL_EMAIL_REGEX,
+  WMSU_STUDENT_ID_ERROR,
+  WMSU_STUDENT_ID_REGEX,
   formatPhp,
   type CreateOfficerRequest,
   type FeeCategoryRecord,
   type OfficerRecord,
   type OfficerRole,
-  type UpdateOfficerRequest,
+  type UpdateOfficerFormInput,
 } from "@csc/shared";
 import { AlertCircle, Info, Loader2, Pencil, Save, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -22,14 +26,19 @@ interface OfficerFormModalProps {
   officer: OfficerRecord | null;
   feeCategories: FeeCategoryRecord[];
   isSelf: boolean;
+  externalError?: string | null;
+  onClearExternalError?: () => void;
+  onRequestUpdateConfirm?: (officer: OfficerRecord, input: UpdateOfficerFormInput) => void;
   onClose: () => void;
   onCreate: (input: CreateOfficerRequest) => Promise<void>;
-  onUpdate: (id: string, input: UpdateOfficerRequest) => Promise<void>;
+  onUpdate: (id: string, input: UpdateOfficerFormInput) => Promise<void>;
 }
 
 interface FieldErrors {
   username?: string;
   fullName?: string;
+  studentId?: string;
+  schoolEmail?: string;
   password?: string;
   role?: string;
   assignedFeeCategoryId?: string;
@@ -40,12 +49,17 @@ export function OfficerFormModal({
   officer,
   feeCategories,
   isSelf,
+  externalError = null,
+  onClearExternalError,
+  onRequestUpdateConfirm,
   onClose,
   onCreate,
   onUpdate,
 }: OfficerFormModalProps) {
   const [username, setUsername] = useState(officer?.username ?? "");
   const [fullName, setFullName] = useState(officer?.fullName ?? "");
+  const [studentId, setStudentId] = useState(officer?.studentId ?? "");
+  const [schoolEmail, setSchoolEmail] = useState(officer?.schoolEmail ?? "");
   const [role, setRole] = useState<OfficerRole>(officer?.role ?? "COUNCIL_COLLECTOR");
   const [assignedFeeCategoryId, setAssignedFeeCategoryId] = useState(
     officer?.assignedFeeCategoryId ?? ""
@@ -65,6 +79,7 @@ export function OfficerFormModal({
         event.key === "Escape" &&
         !event.defaultPrevented &&
         !isPending &&
+        !document.querySelector('[data-password-confirm-modal="true"]') &&
         !document.querySelector('[data-slot="select-content"][data-state="open"]')
       ) {
         onClose();
@@ -82,16 +97,39 @@ export function OfficerFormModal({
 
     setFieldErrors({});
     setFormError(null);
+    onClearExternalError?.();
 
     const localErrors: FieldErrors = {};
     const trimmedFullName = fullName.trim();
     const trimmedUsername = username.trim().toLowerCase();
+    const trimmedStudentId = studentId.trim();
+    const trimmedSchoolEmail = schoolEmail.trim().toLowerCase();
 
     if (mode === "create" && trimmedUsername.length < 3) {
       localErrors.username = "Username must be at least 3 characters";
     }
     if (trimmedFullName.length < 2) {
       localErrors.fullName = "Full name must be at least 2 characters";
+    }
+    if (mode === "create" && !WMSU_STUDENT_ID_REGEX.test(trimmedStudentId)) {
+      localErrors.studentId = WMSU_STUDENT_ID_ERROR;
+    }
+    if (
+      mode === "edit" &&
+      trimmedStudentId.length > 0 &&
+      !WMSU_STUDENT_ID_REGEX.test(trimmedStudentId)
+    ) {
+      localErrors.studentId = WMSU_STUDENT_ID_ERROR;
+    }
+    if (mode === "create" && !WMSU_SCHOOL_EMAIL_REGEX.test(trimmedSchoolEmail)) {
+      localErrors.schoolEmail = WMSU_SCHOOL_EMAIL_ERROR;
+    }
+    if (
+      mode === "edit" &&
+      trimmedSchoolEmail.length > 0 &&
+      !WMSU_SCHOOL_EMAIL_REGEX.test(trimmedSchoolEmail)
+    ) {
+      localErrors.schoolEmail = WMSU_SCHOOL_EMAIL_ERROR;
     }
     if (mode === "create" && password.length < 8) {
       localErrors.password = "Password must be at least 8 characters";
@@ -109,20 +147,66 @@ export function OfficerFormModal({
       return;
     }
 
+    if (mode === "edit" && officer) {
+      const payload: UpdateOfficerFormInput = {};
+      if (trimmedFullName !== officer.fullName) payload.fullName = trimmedFullName;
+      if (trimmedStudentId.length > 0 && trimmedStudentId !== (officer.studentId ?? "")) {
+        payload.studentId = trimmedStudentId;
+      }
+      if (
+        trimmedSchoolEmail.length > 0 &&
+        trimmedSchoolEmail !== (officer.schoolEmail ?? "")
+      ) {
+        payload.schoolEmail = trimmedSchoolEmail;
+      }
+      if (role !== officer.role) payload.role = role;
+      if (password.length > 0) payload.password = password;
+      if (role === "COUNCIL_COLLECTOR") {
+        if (
+          role !== officer.role ||
+          assignedFeeCategoryId !== (officer.assignedFeeCategoryId ?? "")
+        ) {
+          payload.assignedFeeCategoryId = assignedFeeCategoryId;
+        }
+      } else if (officer.role === "COUNCIL_COLLECTOR" && officer.assignedFeeCategoryId) {
+        payload.assignedFeeCategoryId = null;
+      }
+
+      if (Object.keys(payload).length === 0) {
+        setFormError("No changes detected. Update a field or enter a new password.");
+        return;
+      }
+      if (onRequestUpdateConfirm) {
+        onRequestUpdateConfirm(officer, payload);
+        return;
+      }
+    }
+
     setIsPending(true);
     try {
       if (mode === "create") {
         await onCreate({
           username: trimmedUsername,
           fullName: trimmedFullName,
+          studentId: trimmedStudentId,
+          schoolEmail: trimmedSchoolEmail,
           password,
           role,
           assignedFeeCategoryId:
             role === "COUNCIL_COLLECTOR" ? assignedFeeCategoryId : null,
         });
       } else if (officer) {
-        const payload: UpdateOfficerRequest = {};
+        const payload: UpdateOfficerFormInput = {};
         if (trimmedFullName !== officer.fullName) payload.fullName = trimmedFullName;
+        if (trimmedStudentId.length > 0 && trimmedStudentId !== (officer.studentId ?? "")) {
+          payload.studentId = trimmedStudentId;
+        }
+        if (
+          trimmedSchoolEmail.length > 0 &&
+          trimmedSchoolEmail !== (officer.schoolEmail ?? "")
+        ) {
+          payload.schoolEmail = trimmedSchoolEmail;
+        }
         if (role !== officer.role) payload.role = role;
         if (password.length > 0) payload.password = password;
         if (role === "COUNCIL_COLLECTOR") {
@@ -151,6 +235,8 @@ export function OfficerFormModal({
           for (const detail of err.details) {
             if (detail.field === "username") mapped.username = detail.issue;
             if (detail.field === "fullName") mapped.fullName = detail.issue;
+            if (detail.field === "studentId") mapped.studentId = detail.issue;
+            if (detail.field === "schoolEmail") mapped.schoolEmail = detail.issue;
             if (detail.field === "password") mapped.password = detail.issue;
             if (detail.field === "role") mapped.role = detail.issue;
             if (detail.field === "assignedFeeCategoryId") {
@@ -184,7 +270,7 @@ export function OfficerFormModal({
         }
       }}
     >
-      <div className="w-full max-w-md animate-[modal-in_140ms_ease-out] rounded-2xl border border-[#e2e7e4] bg-white shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto animate-[modal-in_140ms_ease-out] rounded-2xl border border-[#e2e7e4] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#e2e7e4] px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
@@ -210,7 +296,7 @@ export function OfficerFormModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="p-6 space-y-4">
-          {formError && (
+          {(formError ?? externalError) && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
@@ -221,7 +307,7 @@ export function OfficerFormModal({
                 className="mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{formError}</span>
+              <span>{formError ?? externalError}</span>
             </div>
           )}
 
@@ -268,6 +354,61 @@ export function OfficerFormModal({
             />
             {fieldErrors.fullName && (
               <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.fullName}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="modal-student-id"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
+            >
+              Student ID
+            </label>
+            <input
+              id="modal-student-id"
+              type="text"
+              maxLength={10}
+              pattern="\d{4}-\d{5}"
+              value={studentId}
+              onChange={(e) => setStudentId(e.target.value)}
+              disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.studentId)}
+              placeholder="e.g. 2023-00349"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+            />
+            {fieldErrors.studentId ? (
+              <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.studentId}</p>
+            ) : (
+              <p className="mt-1 text-xs text-[#5e6d69]">
+                Format: <span className="font-mono">YYYY-NNNNN</span> (e.g.{" "}
+                <span className="font-mono">2023-00349</span>)
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="modal-school-email"
+              className="mb-1.5 block text-sm font-medium text-[#101917]"
+            >
+              School Email
+            </label>
+            <input
+              id="modal-school-email"
+              type="email"
+              value={schoolEmail}
+              onChange={(e) => setSchoolEmail(e.target.value)}
+              disabled={isPending}
+              aria-invalid={Boolean(fieldErrors.schoolEmail)}
+              placeholder="e.g. hz202300349@wmsu.edu.ph"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+            />
+            {fieldErrors.schoolEmail ? (
+              <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.schoolEmail}</p>
+            ) : (
+              <p className="mt-1 text-xs text-[#5e6d69]">
+                Format: <span className="font-mono">hzYYYYNNNNN@wmsu.edu.ph</span>
+              </p>
             )}
           </div>
 

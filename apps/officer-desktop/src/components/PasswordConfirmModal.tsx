@@ -1,18 +1,28 @@
-import type { VerifyFeeCreatePasswordResponse } from "@csc/shared";
+import type { VerifyAdminPasswordResponse } from "@csc/shared";
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiClientError, verifyFeeCreatePasswordApi } from "../api/client";
+import { ApiClientError, verifyAdminPasswordApi } from "../api/client";
 
 interface PasswordConfirmModalProps {
   officerUsername?: string;
   isGuardrailRetry?: boolean;
+  title?: string;
+  description?: string;
+  retryDescription?: string;
+  confirmLabel?: string;
+  tone?: "emerald" | "rose";
   onCancel: () => void;
-  onConfirmed: (confirmation: VerifyFeeCreatePasswordResponse) => Promise<void> | void;
+  onConfirmed: (confirmation: VerifyAdminPasswordResponse) => Promise<void> | void;
 }
 
 export function PasswordConfirmModal({
   officerUsername,
   isGuardrailRetry = false,
+  title,
+  description = "Enter your Finance Head password to unlock Add Fee Category.",
+  retryDescription = "Security check required: password confirmation is missing, expired, or invalid. Re-enter your Finance Head password to continue.",
+  confirmLabel = "Verify & Continue",
+  tone = "emerald",
   onCancel,
   onConfirmed,
 }: PasswordConfirmModalProps) {
@@ -21,9 +31,15 @@ export function PasswordConfirmModal({
   const [isPending, setIsPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isRose = tone === "rose";
+  const resolvedTitle =
+    title ?? (isGuardrailRetry ? "Re-verify Finance Head Password" : "Confirm Finance Head Password");
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !isPending) {
+        event.preventDefault();
+        event.stopPropagation();
         onCancel();
       }
     }
@@ -45,7 +61,7 @@ export function PasswordConfirmModal({
 
     setIsPending(true);
     try {
-      const confirmation = await verifyFeeCreatePasswordApi({ password });
+      const confirmation = await verifyAdminPasswordApi({ password });
       setPassword("");
       await onConfirmed(confirmation);
     } catch (err) {
@@ -61,10 +77,11 @@ export function PasswordConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
+      data-password-confirm-modal="true"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="fee-password-confirm-title"
+      aria-labelledby="admin-password-confirm-title"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isPending) {
           onCancel();
@@ -78,7 +95,9 @@ export function PasswordConfirmModal({
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                 isGuardrailRetry
                   ? "border-amber-200 bg-amber-50 text-amber-700"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : isRose
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
               }`}
             >
               {isGuardrailRetry ? (
@@ -89,10 +108,10 @@ export function PasswordConfirmModal({
             </div>
             <div>
               <h2
-                id="fee-password-confirm-title"
+                id="admin-password-confirm-title"
                 className="text-base font-semibold text-[#101917]"
               >
-                {isGuardrailRetry ? "Re-verify Finance Head Password" : "Confirm Finance Head Password"}
+                {resolvedTitle}
               </h2>
               {officerUsername && (
                 <p className="font-mono text-[11px] text-[#5e6d69]">Signed in as {officerUsername}</p>
@@ -122,15 +141,10 @@ export function PasswordConfirmModal({
                 className="mt-0.5 shrink-0 text-amber-700"
                 aria-hidden="true"
               />
-              <span>
-                Security check required: password confirmation is missing, expired, or invalid.
-                Re-enter your Finance Head password to create this fee category.
-              </span>
+              <span>{retryDescription}</span>
             </div>
           ) : (
-            <p className="text-sm leading-relaxed text-[#4a5854]">
-              Enter your Finance Head password to unlock Add Fee Category.
-            </p>
+            <p className="text-sm leading-relaxed text-[#4a5854]">{description}</p>
           )}
 
           {errorMessage && (
@@ -150,7 +164,7 @@ export function PasswordConfirmModal({
 
           <div>
             <label
-              htmlFor="fee-confirm-password"
+              htmlFor="admin-confirm-password"
               className="mb-1.5 block text-sm font-medium text-[#101917]"
             >
               Finance Head Password
@@ -163,7 +177,7 @@ export function PasswordConfirmModal({
                 aria-hidden="true"
               />
               <input
-                id="fee-confirm-password"
+                id="admin-confirm-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 autoFocus
@@ -172,7 +186,11 @@ export function PasswordConfirmModal({
                 disabled={isPending}
                 aria-invalid={Boolean(errorMessage)}
                 placeholder="Enter your password"
-                className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-10 text-sm text-[#101917] placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50"
+                className={`w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-10 text-sm text-[#101917] placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:bg-slate-50 ${
+                  isRose
+                    ? "focus:border-rose-700 focus:ring-rose-700/20"
+                    : "focus:border-emerald-700 focus:ring-emerald-700/20"
+                }`}
               />
               <button
                 type="button"
@@ -202,14 +220,18 @@ export function PasswordConfirmModal({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-xs transition focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                isRose
+                  ? "bg-rose-700 hover:bg-rose-800 focus:ring-rose-700"
+                  : "bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-700"
+              }`}
             >
               {isPending ? (
                 <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden="true" />
               ) : (
                 <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
               )}
-              <span>{isPending ? "Verifying..." : "Verify & Continue"}</span>
+              <span>{isPending ? "Verifying..." : confirmLabel}</span>
             </button>
           </div>
         </form>

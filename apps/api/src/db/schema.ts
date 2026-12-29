@@ -27,6 +27,8 @@ export const officers = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     username: varchar("username", { length: 64 }).notNull().unique(),
     fullName: varchar("full_name", { length: 120 }).notNull(),
+    studentId: varchar("student_id", { length: 40 }),
+    schoolEmail: varchar("school_email", { length: 255 }),
     passwordHash: varchar("password_hash", { length: 255 }).notNull(),
     role: varchar("role", { length: 32 }).notNull(),
     isActive: boolean("is_active").notNull().default(true),
@@ -35,6 +37,20 @@ export const officers = pgTable(
   },
   (table) => [
     check("officers_role_check", sql`${table.role} IN ('COUNCIL_COLLECTOR', 'FINANCE_ADMIN')`),
+    check(
+      "officers_student_id_format_check",
+      sql`${table.studentId} IS NULL OR ${table.studentId} ~ '^\\d{4}-\\d{5}$'`
+    ),
+    check(
+      "officers_school_email_format_check",
+      sql`${table.schoolEmail} IS NULL OR ${table.schoolEmail} ~ '^hz\\d{9}@wmsu\\.edu\\.ph$'`
+    ),
+    uniqueIndex("ux_officers_student_id")
+      .on(table.studentId)
+      .where(sql`${table.studentId} IS NOT NULL`),
+    uniqueIndex("ux_officers_school_email")
+      .on(table.schoolEmail)
+      .where(sql`${table.schoolEmail} IS NOT NULL`),
   ]
 );
 

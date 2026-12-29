@@ -47,6 +47,10 @@ export interface VerifyFeeCreatePasswordResponse {
   expiresAtUtc: string;
 }
 
+export const verifyAdminPasswordSchema = verifyFeeCreatePasswordSchema;
+export type VerifyAdminPasswordRequest = VerifyFeeCreatePasswordRequest;
+export type VerifyAdminPasswordResponse = VerifyFeeCreatePasswordResponse;
+
 export const updateFeeSchema = z
   .object({
     name: z
@@ -62,12 +66,23 @@ export const updateFeeSchema = z
       .max(MAX_FEE_CENTAVOS, "Amount exceeds maximum allowed")
       .optional(),
     isActive: z.boolean().optional(),
+    confirmationToken: z
+      .string()
+      .trim()
+      .min(1, "Password confirmation is required")
+      .max(128, "Invalid confirmation token")
+      .optional(),
   })
-  .refine((obj) => Object.values(obj).some((value) => value !== undefined), {
-    message: "At least one field must be provided for update",
-  });
+  .refine(
+    (obj) =>
+      Object.entries(obj).some(([key, value]) => key !== "confirmationToken" && value !== undefined),
+    {
+      message: "At least one field must be provided for update",
+    }
+  );
 
 export type UpdateFeeRequest = z.infer<typeof updateFeeSchema>;
+export type UpdateFeeFormInput = Omit<UpdateFeeRequest, "confirmationToken">;
 
 export const listFeesQuerySchema = z.object({
   academicPeriod: z.preprocess(emptyToUndefined, academicPeriodSchema.optional()),

@@ -83,10 +83,19 @@ export async function verifyFinanceHeadPasswordForFeeCreate(
   };
 }
 
-export function assertFeeCreateTokenValid(
+export async function verifyAdminActionPassword(
   officerId: string,
   sessionId: string,
-  rawToken: string | undefined
+  password: string
+): Promise<VerifyFeeCreatePasswordResponse> {
+  return verifyFinanceHeadPasswordForFeeCreate(officerId, sessionId, password);
+}
+
+export function assertAdminConfirmationTokenValid(
+  officerId: string,
+  sessionId: string,
+  rawToken: string | undefined,
+  actionDescription: string
 ): void {
   const nowMs = Date.now();
   pruneExpiredTokens(nowMs);
@@ -96,7 +105,7 @@ export function assertFeeCreateTokenValid(
     throw new AppError(
       403,
       "PASSWORD_CONFIRMATION_REQUIRED",
-      "Finance Head password confirmation is required before creating a fee category."
+      `Finance Head password confirmation is required before ${actionDescription}.`
     );
   }
 
@@ -110,13 +119,25 @@ export function assertFeeCreateTokenValid(
     throw new AppError(
       403,
       "PASSWORD_CONFIRMATION_REQUIRED",
-      "Finance Head password confirmation is required before creating a fee category."
+      `Finance Head password confirmation is required before ${actionDescription}.`
     );
   }
 }
 
-export function consumeFeeCreateToken(rawToken: string | undefined): void {
+export function assertFeeCreateTokenValid(
+  officerId: string,
+  sessionId: string,
+  rawToken: string | undefined
+): void {
+  assertAdminConfirmationTokenValid(officerId, sessionId, rawToken, "creating a fee category");
+}
+
+export function consumeAdminConfirmationToken(rawToken: string | undefined): void {
   const trimmed = rawToken?.trim();
   if (!trimmed) return;
   confirmationTokens.delete(hashConfirmationToken(trimmed));
+}
+
+export function consumeFeeCreateToken(rawToken: string | undefined): void {
+  consumeAdminConfirmationToken(rawToken);
 }

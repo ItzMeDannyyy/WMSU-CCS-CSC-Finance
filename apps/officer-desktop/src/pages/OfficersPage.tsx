@@ -3,7 +3,8 @@ import {
   type CreateOfficerRequest,
   type FeeCategoryRecord,
   type OfficerRecord,
-  type UpdateOfficerRequest,
+  type UpdateOfficerFormInput,
+  type VerifyAdminPasswordResponse,
 } from "@csc/shared";
 import {
   AlertCircle,
@@ -26,6 +27,7 @@ import {
   updateOfficerApi,
 } from "../api/client";
 import { OfficerFormModal } from "../components/OfficerFormModal";
+import { PasswordConfirmModal } from "../components/PasswordConfirmModal";
 import {
   Table,
   TableBody,
@@ -92,6 +94,12 @@ export function OfficersPage() {
   const [modalState, setModalState] = useState<
     { mode: "create"; officer: null } | { mode: "edit"; officer: OfficerRecord } | null
   >(null);
+  const [modalExternalError, setModalExternalError] = useState<string | null>(null);
+  const [passwordGate, setPasswordGate] = useState<
+    | { reason: "edit-officer"; officer: OfficerRecord; pendingInput: UpdateOfficerFormInput }
+    | { reason: "toggle-active"; officer: OfficerRecord }
+    | null
+  >(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -135,25 +143,75 @@ export function OfficersPage() {
     });
   }
 
-  async function handleUpdate(id: string, input: UpdateOfficerRequest) {
-    const res = await updateOfficerApi(id, input);
-    setOfficers((prev) => prev.map((item) => (item.id === id ? res.officer : item)));
-    setActionError(null);
-    toast({
-      variant: "success",
-      title: input.password ? "Officer updated & password reset" : "Officer updated",
-      description: `${res.officer.fullName} (@${res.officer.username}).`,
-    });
+  function handleRequestUpdateConfirm(
+    target: OfficerRecord,
+    pendingInput: UpdateOfficerFormInput
+  ) {
+    setModalExternalError(null);
+    setPasswordGate({ reason: "edit-officer", officer: target, pendingInput });
   }
 
-  async function handleToggleActive(target: OfficerRecord) {
+  function handleRequestToggleActive(target: OfficerRecord) {
     if (togglingId) return;
     setActionError(null);
+    setPasswordGate({ reason: "toggle-active", officer: target });
+  }
+
+  async function handleUpdate(id: string, input: UpdateOfficerFormInput) {
+    const target = officers.find((item) => item.id === id);
+    if (target) {
+      handleRequestUpdateConfirm(target, input);
+    }
+  }
+
+  async function handlePasswordConfirmed(confirmation: VerifyAdminPasswordResponse) {
+    const activeGate = passwordGate;
+    if (!activeGate) return;
+
+    if (activeGate.reason === "edit-officer") {
+      try {
+        const res = await updateOfficerApi(activeGate.officer.id, {
+          ...activeGate.pendingInput,
+          confirmationToken: confirmation.confirmationToken,
+        });
+        setOfficers((prev) =>
+          prev.map((item) => (item.id === activeGate.officer.id ? res.officer : item))
+        );
+        setActionError(null);
+        setModalExternalError(null);
+        setPasswordGate(null);
+        setModalState(null);
+        toast({
+          variant: "success",
+          title: activeGate.pendingInput.password
+            ? "Officer updated & password reset"
+            : "Officer updated",
+          description: `${res.officer.fullName} (@${res.officer.username}).`,
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+          throw err;
+        }
+        setPasswordGate(null);
+        setModalExternalError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to update officer account. Please retry."
+        );
+      }
+      return;
+    }
+
+    const target = activeGate.officer;
     setTogglingId(target.id);
     try {
-      const res = await updateOfficerApi(target.id, { isActive: !target.isActive });
+      const res = await updateOfficerApi(target.id, {
+        isActive: !target.isActive,
+        confirmationToken: confirmation.confirmationToken,
+      });
       setOfficers((prev) => prev.map((item) => (item.id === target.id ? res.officer : item)));
       setActionError(null);
+      setPasswordGate(null);
       toast({
         variant: "success",
         title: res.officer.isActive ? "Officer reactivated" : "Officer deactivated",
@@ -162,6 +220,10 @@ export function OfficersPage() {
           : `${res.officer.fullName} (@${res.officer.username}) deactivated and sessions revoked.`,
       });
     } catch (err) {
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+        throw err;
+      }
+      setPasswordGate(null);
       setActionError(
         err instanceof ApiClientError
           ? err.message
@@ -392,7 +454,20 @@ export function OfficersPage() {
                             </div>
                             <p className="mt-0.5 truncate font-mono text-xs text-[#5e6d69]">
                               @{item.username}
+                              {item.studentId ? (
+                                <>
+                                  <span className="mx-1 text-slate-300" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span>{item.studentId}</span>
+                                </>
+                              ) : null}
                             </p>
+                            {item.schoolEmail && (
+                              <p className="truncate text-[11px] text-[#5e6d69]">
+                                {item.schoolEmail}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -467,7 +542,7 @@ export function OfficersPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleToggleActive(item)}
+                            onClick={() => handleRequestToggleActive(item)}
                             disabled={isSelf || isToggling}
                             title={
                               isSelf
@@ -592,6 +667,22 @@ export function OfficersPage() {
                   <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-[#e2e7e4] bg-[#f6f7f6] px-3 py-2.5 text-xs">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5e6d69]">
+                        Student ID
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#101917]">
+                        {item.studentId ?? "—"}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5e6d69]">
+                        School Email
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#4a5854]">
+                        {item.schoolEmail ?? "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5e6d69]">
                         Role
                       </p>
                       <p className="mt-0.5 font-medium text-[#101917]">
@@ -639,7 +730,7 @@ export function OfficersPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleToggleActive(item)}
+                      onClick={() => handleRequestToggleActive(item)}
                       disabled={isSelf || isToggling}
                       title={
                         isSelf
@@ -705,9 +796,45 @@ export function OfficersPage() {
           officer={modalState.officer}
           feeCategories={feeCategories}
           isSelf={modalState.officer?.id === currentOfficer?.id}
-          onClose={() => setModalState(null)}
+          externalError={modalExternalError}
+          onClearExternalError={() => setModalExternalError(null)}
+          onRequestUpdateConfirm={
+            modalState.mode === "edit" ? handleRequestUpdateConfirm : undefined
+          }
+          onClose={() => {
+            setModalState(null);
+            setModalExternalError(null);
+            setPasswordGate((prev) => (prev?.reason === "edit-officer" ? null : prev));
+          }}
           onCreate={handleCreate}
           onUpdate={handleUpdate}
+        />
+      )}
+
+      {passwordGate && (
+        <PasswordConfirmModal
+          officerUsername={currentOfficer?.username}
+          description={
+            passwordGate.reason === "edit-officer"
+              ? `Enter your Finance Head password to save changes to ${passwordGate.officer.fullName} (@${passwordGate.officer.username}).`
+              : passwordGate.officer.isActive
+                ? `Enter your Finance Head password to deactivate ${passwordGate.officer.fullName} (@${passwordGate.officer.username}) and revoke active sessions.`
+                : `Enter your Finance Head password to reactivate ${passwordGate.officer.fullName} (@${passwordGate.officer.username}).`
+          }
+          confirmLabel={
+            passwordGate.reason === "edit-officer"
+              ? "Verify & Save Changes"
+              : passwordGate.officer.isActive
+                ? "Verify & Deactivate"
+                : "Verify & Reactivate"
+          }
+          tone={
+            passwordGate.reason === "toggle-active" && passwordGate.officer.isActive
+              ? "rose"
+              : "emerald"
+          }
+          onCancel={() => setPasswordGate(null)}
+          onConfirmed={handlePasswordConfirmed}
         />
       )}
     </div>

@@ -54,7 +54,7 @@ export function LoginPage() {
     const trimmedUsername = username.trim();
     const localErrors: FieldErrors = {};
     if (trimmedUsername.length === 0) {
-      localErrors.username = "Username is required";
+      localErrors.username = "School email or username is required";
     }
     if (password.length === 0) {
       localErrors.password = "Password is required";
@@ -222,7 +222,7 @@ export function LoginPage() {
                 Sign in to your officer account
               </h2>
               <p className="text-sm text-[#5e6d69]">
-                Enter your assigned username and password to open the finance workspace.
+                Enter your school email or username and password to open the finance workspace.
               </p>
             </div>
 
@@ -264,7 +264,7 @@ export function LoginPage() {
                   htmlFor="officer-username"
                   className="mb-1.5 block text-sm font-medium text-[#101917]"
                 >
-                  Officer Username
+                  Officer School Email or Username
                 </label>
                 <input
                   id="officer-username"
@@ -274,7 +274,7 @@ export function LoginPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={isPending}
-                  placeholder="e.g. csc_treasurer"
+                  placeholder="e.g. hz202300349@wmsu.edu.ph"
                   aria-invalid={Boolean(fieldErrors.username)}
                   aria-describedby={fieldErrors.username ? "username-error" : undefined}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#101917] placeholder:text-slate-400 transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500"

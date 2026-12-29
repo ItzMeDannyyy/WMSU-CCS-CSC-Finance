@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   officerRoleSchema,
   uuidSchema,
+  wmsuSchoolEmailSchema,
+  wmsuStudentIdSchema,
   type AcademicPeriod,
   type OfficerRole,
 } from "./common.schema.js";
@@ -23,6 +25,8 @@ export const createOfficerSchema = z
       .trim()
       .min(2, "Full name must be at least 2 characters")
       .max(120, "Full name must be at most 120 characters"),
+    studentId: wmsuStudentIdSchema,
+    schoolEmail: wmsuSchoolEmailSchema,
     password: z
       .string()
       .min(8, "Password must be at least 8 characters")
@@ -50,6 +54,8 @@ export const updateOfficerSchema = z
       .min(2, "Full name must be at least 2 characters")
       .max(120, "Full name must be at most 120 characters")
       .optional(),
+    studentId: wmsuStudentIdSchema.optional(),
+    schoolEmail: wmsuSchoolEmailSchema.optional(),
     role: officerRoleSchema.optional(),
     isActive: z.boolean().optional(),
     password: z
@@ -58,17 +64,30 @@ export const updateOfficerSchema = z
       .max(128, "Password must be at most 128 characters")
       .optional(),
     assignedFeeCategoryId: uuidSchema.nullable().optional(),
+    confirmationToken: z
+      .string()
+      .trim()
+      .min(1, "Password confirmation is required")
+      .max(128, "Invalid confirmation token")
+      .optional(),
   })
-  .refine((obj) => Object.values(obj).some((value) => value !== undefined), {
-    message: "At least one field must be provided for update",
-  });
+  .refine(
+    (obj) =>
+      Object.entries(obj).some(([key, value]) => key !== "confirmationToken" && value !== undefined),
+    {
+      message: "At least one field must be provided for update",
+    }
+  );
 
 export type UpdateOfficerRequest = z.infer<typeof updateOfficerSchema>;
+export type UpdateOfficerFormInput = Omit<UpdateOfficerRequest, "confirmationToken">;
 
 export interface OfficerRecord {
   id: string;
   username: string;
   fullName: string;
+  studentId: string | null;
+  schoolEmail: string | null;
   role: OfficerRole;
   isActive: boolean;
   assignedFeeCategoryId: string | null;

@@ -1,7 +1,8 @@
 import type {
   CreateStudentRequest,
   StudentWithFees,
-  UpdateStudentRequest,
+  UpdateStudentFormInput,
+  VerifyAdminPasswordResponse,
 } from "@csc/shared";
 import {
   AlertCircle,
@@ -20,8 +21,10 @@ import {
   updateStudentApi,
 } from "../api/client";
 import { CsvImportPanel } from "../components/CsvImportPanel";
+import { PasswordConfirmModal } from "../components/PasswordConfirmModal";
 import { StudentFormModal } from "../components/StudentFormModal";
 import { StudentSearchBar } from "../components/StudentSearchBar";
+import { useOfficerAuth } from "../hooks/useOfficerAuth";
 import { toast } from "@/hooks/use-toast";
 
 const PAGE_SIZE = 50;
@@ -54,6 +57,7 @@ async function fetchStudents(
 }
 
 export function StudentsPage() {
+  const { officer } = useOfficerAuth();
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -64,6 +68,11 @@ export function StudentsPage() {
   const [modalState, setModalState] = useState<
     { mode: "create"; student: null } | { mode: "edit"; student: StudentWithFees } | null
   >(null);
+  const [modalExternalError, setModalExternalError] = useState<string | null>(null);
+  const [passwordGate, setPasswordGate] = useState<{
+    student: StudentWithFees;
+    pendingInput: UpdateStudentFormInput;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -116,14 +125,48 @@ export function StudentsPage() {
     });
   }
 
-  async function handleUpdate(id: string, input: UpdateStudentRequest) {
-    const res = await updateStudentApi(id, input);
-    await refresh();
-    toast({
-      variant: "success",
-      title: "Student updated",
-      description: `${res.student.fullName} (${res.student.studentId}) record saved.`,
-    });
+  function handleRequestUpdateConfirm(
+    student: StudentWithFees,
+    pendingInput: UpdateStudentFormInput
+  ) {
+    setModalExternalError(null);
+    setPasswordGate({ student, pendingInput });
+  }
+
+  async function handleUpdate(id: string, input: UpdateStudentFormInput) {
+    const target = students.find((student) => student.id === id);
+    if (target) {
+      handleRequestUpdateConfirm(target, input);
+    }
+  }
+
+  async function handlePasswordConfirmed(confirmation: VerifyAdminPasswordResponse) {
+    if (!passwordGate) return;
+    try {
+      const res = await updateStudentApi(passwordGate.student.id, {
+        ...passwordGate.pendingInput,
+        confirmationToken: confirmation.confirmationToken,
+      });
+      setModalExternalError(null);
+      setPasswordGate(null);
+      setModalState(null);
+      await refresh();
+      toast({
+        variant: "success",
+        title: "Student updated",
+        description: `${res.student.fullName} (${res.student.studentId}) record saved.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+        throw err;
+      }
+      setPasswordGate(null);
+      setModalExternalError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Unable to save student record. Please retry."
+      );
+    }
   }
 
   const pageStart = total === 0 ? 0 : offset + 1;
@@ -369,9 +412,28 @@ export function StudentsPage() {
         <StudentFormModal
           mode={modalState.mode}
           student={modalState.student}
-          onClose={() => setModalState(null)}
+          externalError={modalExternalError}
+          onClearExternalError={() => setModalExternalError(null)}
+          onRequestUpdateConfirm={
+            modalState.mode === "edit" ? handleRequestUpdateConfirm : undefined
+          }
+          onClose={() => {
+            setModalState(null);
+            setModalExternalError(null);
+            setPasswordGate(null);
+          }}
           onCreate={handleCreate}
           onUpdate={handleUpdate}
+        />
+      )}
+
+      {passwordGate && (
+        <PasswordConfirmModal
+          officerUsername={officer?.username}
+          confirmLabel="Verify & Save Changes"
+          description={`Enter your Finance Head password to save changes to ${passwordGate.student.fullName} (${passwordGate.student.studentId}).`}
+          onCancel={() => setPasswordGate(null)}
+          onConfirmed={handlePasswordConfirmed}
         />
       )}
     </div>

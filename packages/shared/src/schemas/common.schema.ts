@@ -2,6 +2,25 @@ import { z } from "zod";
 
 export const uuidSchema = z.string().uuid("Must be a valid UUID");
 
+export const WMSU_STUDENT_ID_REGEX = /^\d{4}-\d{5}$/;
+export const WMSU_SCHOOL_EMAIL_REGEX = /^hz\d{9}@wmsu\.edu\.ph$/i;
+
+export const WMSU_STUDENT_ID_ERROR =
+  "Student ID must follow YYYY-NNNNN format (e.g. 2023-00349)";
+export const WMSU_SCHOOL_EMAIL_ERROR =
+  "School email must follow hzYYYYNNNNN@wmsu.edu.ph format (e.g. hz202300349@wmsu.edu.ph)";
+
+export const wmsuStudentIdSchema = z
+  .string()
+  .trim()
+  .regex(WMSU_STUDENT_ID_REGEX, WMSU_STUDENT_ID_ERROR);
+
+export const wmsuSchoolEmailSchema = z
+  .string()
+  .trim()
+  .regex(WMSU_SCHOOL_EMAIL_REGEX, WMSU_SCHOOL_EMAIL_ERROR)
+  .transform((value) => value.toLowerCase());
+
 export const manilaDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")

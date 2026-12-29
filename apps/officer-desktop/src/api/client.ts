@@ -28,6 +28,8 @@ import type {
   UpdateFeeRequest,
   UpdateOfficerRequest,
   UpdateStudentRequest,
+  VerifyAdminPasswordRequest,
+  VerifyAdminPasswordResponse,
   VerifyFeeCreatePasswordRequest,
   VerifyFeeCreatePasswordResponse,
   VoidPaymentRequest,
@@ -296,6 +298,15 @@ export function listFeesApi(
 
 export function createFeeApi(input: CreateFeeRequest): Promise<FeeResponse> {
   return apiRequest<FeeResponse>("/api/fees", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function verifyAdminPasswordApi(
+  input: VerifyAdminPasswordRequest
+): Promise<VerifyAdminPasswordResponse> {
+  return apiRequest<VerifyAdminPasswordResponse>("/api/auth/verify-password", {
     method: "POST",
     body: input,
   });

@@ -45,12 +45,23 @@ export const updateStudentSchema = z
       .max(255, "School email must be at most 255 characters")
       .transform((value) => value.toLowerCase())
       .optional(),
+    confirmationToken: z
+      .string()
+      .trim()
+      .min(1, "Password confirmation is required")
+      .max(128, "Invalid confirmation token")
+      .optional(),
   })
-  .refine((obj) => Object.values(obj).some((value) => value !== undefined), {
-    message: "At least one field must be provided for update",
-  });
+  .refine(
+    (obj) =>
+      Object.entries(obj).some(([key, value]) => key !== "confirmationToken" && value !== undefined),
+    {
+      message: "At least one field must be provided for update",
+    }
+  );
 
 export type UpdateStudentRequest = z.infer<typeof updateStudentSchema>;
+export type UpdateStudentFormInput = Omit<UpdateStudentRequest, "confirmationToken">;
 
 export const importStudentsSchema = z.object({
   csvText: z

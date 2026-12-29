@@ -8,7 +8,7 @@ import type {
   UpdateOfficerRequest,
 } from "@csc/shared";
 import bcrypt from "bcryptjs";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
   auditLogs,
@@ -25,6 +25,8 @@ interface OfficerRow {
   id: string;
   username: string;
   fullName: string;
+  studentId: string | null;
+  schoolEmail: string | null;
   role: string;
   isActive: boolean;
   assignedFeeCategoryId: string | null;
@@ -46,6 +48,8 @@ function toOfficerRecord(row: OfficerRow): OfficerRecord {
     id: row.id,
     username: row.username,
     fullName: row.fullName,
+    studentId: row.studentId ?? null,
+    schoolEmail: row.schoolEmail ?? null,
     role: asOfficerRole(row.role),
     isActive: row.isActive,
     assignedFeeCategoryId: row.assignedFeeCategoryId ?? null,
@@ -62,6 +66,8 @@ export async function listOfficers(): Promise<ListOfficersResponse> {
       id: officers.id,
       username: officers.username,
       fullName: officers.fullName,
+      studentId: officers.studentId,
+      schoolEmail: officers.schoolEmail,
       role: officers.role,
       isActive: officers.isActive,
       assignedFeeCategoryId: officerFeeAssignments.feeCategoryId,
@@ -93,6 +99,26 @@ export async function createOfficer(
 
     if (existing.length > 0) {
       throw new AppError(409, "CONFLICT", "An officer with that username already exists");
+    }
+
+    const existingEmail = await tx
+      .select({ id: officers.id })
+      .from(officers)
+      .where(eq(officers.schoolEmail, input.schoolEmail))
+      .limit(1);
+
+    if (existingEmail.length > 0) {
+      throw new AppError(409, "CONFLICT", "An officer with that school email already exists");
+    }
+
+    const existingStudentId = await tx
+      .select({ id: officers.id })
+      .from(officers)
+      .where(eq(officers.studentId, input.studentId))
+      .limit(1);
+
+    if (existingStudentId.length > 0) {
+      throw new AppError(409, "CONFLICT", "An officer with that student ID already exists");
     }
 
     let assignedFee: {
@@ -153,6 +179,8 @@ export async function createOfficer(
       .values({
         username: input.username,
         fullName: input.fullName,
+        studentId: input.studentId,
+        schoolEmail: input.schoolEmail,
         passwordHash,
         role: input.role,
         isActive: true,
@@ -161,6 +189,8 @@ export async function createOfficer(
         id: officers.id,
         username: officers.username,
         fullName: officers.fullName,
+        studentId: officers.studentId,
+        schoolEmail: officers.schoolEmail,
         role: officers.role,
         isActive: officers.isActive,
         createdAt: officers.createdAt,
@@ -187,6 +217,8 @@ export async function createOfficer(
       metadata: {
         username: inserted.username,
         fullName: inserted.fullName,
+        studentId: inserted.studentId,
+        schoolEmail: inserted.schoolEmail,
         role: inserted.role,
         isActive: inserted.isActive,
         assignedFeeCategoryId: assignedFee?.id ?? null,
@@ -219,6 +251,8 @@ export async function updateOfficer(
         id: officers.id,
         username: officers.username,
         fullName: officers.fullName,
+        studentId: officers.studentId,
+        schoolEmail: officers.schoolEmail,
         role: officers.role,
         isActive: officers.isActive,
       })
@@ -283,6 +317,8 @@ export async function updateOfficer(
 
     const updateSet: {
       fullName?: string;
+      studentId?: string;
+      schoolEmail?: string;
       role?: string;
       isActive?: boolean;
       passwordHash?: string;
@@ -295,6 +331,30 @@ export async function updateOfficer(
     if (input.fullName !== undefined) {
       updateSet.fullName = input.fullName;
       updatedFields.push("fullName");
+    }
+    if (input.studentId !== undefined && input.studentId !== target.studentId) {
+      const duplicateStudentId = await tx
+        .select({ id: officers.id })
+        .from(officers)
+        .where(and(eq(officers.studentId, input.studentId), ne(officers.id, targetId)))
+        .limit(1);
+      if (duplicateStudentId.length > 0) {
+        throw new AppError(409, "CONFLICT", "An officer with that student ID already exists");
+      }
+      updateSet.studentId = input.studentId;
+      updatedFields.push("studentId");
+    }
+    if (input.schoolEmail !== undefined && input.schoolEmail !== target.schoolEmail) {
+      const duplicateEmail = await tx
+        .select({ id: officers.id })
+        .from(officers)
+        .where(and(eq(officers.schoolEmail, input.schoolEmail), ne(officers.id, targetId)))
+        .limit(1);
+      if (duplicateEmail.length > 0) {
+        throw new AppError(409, "CONFLICT", "An officer with that school email already exists");
+      }
+      updateSet.schoolEmail = input.schoolEmail;
+      updatedFields.push("schoolEmail");
     }
     if (input.role !== undefined) {
       updateSet.role = input.role;
@@ -409,6 +469,8 @@ export async function updateOfficer(
         id: officers.id,
         username: officers.username,
         fullName: officers.fullName,
+        studentId: officers.studentId,
+        schoolEmail: officers.schoolEmail,
         role: officers.role,
         isActive: officers.isActive,
         createdAt: officers.createdAt,

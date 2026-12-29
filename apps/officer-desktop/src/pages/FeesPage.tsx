@@ -6,8 +6,8 @@ import {
   type AcademicPeriod,
   type CreateFeeFormInput,
   type FeeCategoryRecord,
-  type UpdateFeeRequest,
-  type VerifyFeeCreatePasswordResponse,
+  type UpdateFeeFormInput,
+  type VerifyAdminPasswordResponse,
 } from "@csc/shared";
 import {
   AlertCircle,
@@ -94,9 +94,11 @@ export function FeesPage() {
   const [passwordGate, setPasswordGate] = useState<
     | { reason: "open-create" }
     | { reason: "submit-guardrail"; pendingInput: CreateFeeFormInput }
+    | { reason: "edit-fee"; fee: FeeCategoryRecord; pendingInput: UpdateFeeFormInput }
+    | { reason: "toggle-active"; fee: FeeCategoryRecord }
     | null
   >(null);
-  const [createModalError, setCreateModalError] = useState<string | null>(null);
+  const [modalExternalError, setModalExternalError] = useState<string | null>(null);
 
   const hasValidCreateConfirmation = Boolean(
     feeCreateConfirmation && feeCreateConfirmation.token.trim().length > 0
@@ -153,20 +155,33 @@ export function FeesPage() {
   function handleRequestCreateFee() {
     if (!isFinanceAdmin) return;
     setFeeCreateConfirmation(null);
-    setCreateModalError(null);
+    setModalExternalError(null);
     setPasswordGate({ reason: "open-create" });
   }
 
   function handleCloseModal() {
     setModalState(null);
     setFeeCreateConfirmation(null);
-    setCreateModalError(null);
-    setPasswordGate((prev) => (prev?.reason === "submit-guardrail" ? null : prev));
+    setModalExternalError(null);
+    setPasswordGate((prev) =>
+      prev?.reason === "submit-guardrail" || prev?.reason === "edit-fee" ? null : prev
+    );
   }
 
   function handleRequirePasswordConfirm(pendingInput: CreateFeeFormInput) {
     setFeeCreateConfirmation(null);
     setPasswordGate({ reason: "submit-guardrail", pendingInput });
+  }
+
+  function handleRequestUpdateConfirm(fee: FeeCategoryRecord, pendingInput: UpdateFeeFormInput) {
+    setModalExternalError(null);
+    setPasswordGate({ reason: "edit-fee", fee, pendingInput });
+  }
+
+  function handleRequestToggleActive(target: FeeCategoryRecord) {
+    if (togglingId) return;
+    setActionError(null);
+    setPasswordGate({ reason: "toggle-active", fee: target });
   }
 
   async function handleCreate(input: CreateFeeFormInput) {
@@ -189,7 +204,7 @@ export function FeesPage() {
     try {
       const res = await createFeeApi({ ...input, confirmationToken: token });
       setFeeCreateConfirmation(null);
-      setCreateModalError(null);
+      setModalExternalError(null);
       setActionError(null);
       await refresh();
       toast({
@@ -205,7 +220,7 @@ export function FeesPage() {
     }
   }
 
-  async function handlePasswordConfirmed(confirmation: VerifyFeeCreatePasswordResponse) {
+  async function handlePasswordConfirmed(confirmation: VerifyAdminPasswordResponse) {
     const nextConfirmation = {
       token: confirmation.confirmationToken,
       expiresAtMs: Date.parse(confirmation.expiresAtUtc),
@@ -214,9 +229,71 @@ export function FeesPage() {
 
     if (!activeGate || activeGate.reason === "open-create") {
       setFeeCreateConfirmation(nextConfirmation);
-      setCreateModalError(null);
+      setModalExternalError(null);
       setPasswordGate(null);
       setModalState({ mode: "create", fee: null });
+      return;
+    }
+
+    if (activeGate.reason === "edit-fee") {
+      try {
+        const res = await updateFeeApi(activeGate.fee.id, {
+          ...activeGate.pendingInput,
+          confirmationToken: nextConfirmation.token,
+        });
+        setModalExternalError(null);
+        setActionError(null);
+        setPasswordGate(null);
+        setModalState(null);
+        await refresh();
+        toast({
+          variant: "success",
+          title: "Fee category updated",
+          description: `${res.fee.name} (${res.fee.academicPeriod}) — ${formatPhp(res.fee.amountCentavos)}.`,
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+          throw err;
+        }
+        setPasswordGate(null);
+        setModalExternalError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to update fee category. Please retry."
+        );
+      }
+      return;
+    }
+
+    if (activeGate.reason === "toggle-active") {
+      const target = activeGate.fee;
+      setTogglingId(target.id);
+      try {
+        const res = await updateFeeApi(target.id, {
+          isActive: !target.isActive,
+          confirmationToken: nextConfirmation.token,
+        });
+        setActionError(null);
+        setPasswordGate(null);
+        await refresh();
+        toast({
+          variant: "success",
+          title: res.fee.isActive ? "Fee category reactivated" : "Fee category deactivated",
+          description: `${res.fee.name} (${res.fee.academicPeriod}).`,
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "PASSWORD_CONFIRMATION_REQUIRED") {
+          throw err;
+        }
+        setPasswordGate(null);
+        setActionError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to update fee status. Please retry."
+        );
+      } finally {
+        setTogglingId(null);
+      }
       return;
     }
 
@@ -227,7 +304,7 @@ export function FeesPage() {
         confirmationToken: nextConfirmation.token,
       });
       setFeeCreateConfirmation(null);
-      setCreateModalError(null);
+      setModalExternalError(null);
       setActionError(null);
       setPasswordGate(null);
       setModalState(null);
@@ -243,7 +320,7 @@ export function FeesPage() {
         throw err;
       }
       setPasswordGate(null);
-      setCreateModalError(
+      setModalExternalError(
         err instanceof ApiClientError
           ? err.message
           : "Unable to create fee category. Please retry."
@@ -251,38 +328,10 @@ export function FeesPage() {
     }
   }
 
-  async function handleUpdate(id: string, input: UpdateFeeRequest) {
-    const res = await updateFeeApi(id, input);
-    setActionError(null);
-    await refresh();
-    toast({
-      variant: "success",
-      title: "Fee category updated",
-      description: `${res.fee.name} (${res.fee.academicPeriod}) — ${formatPhp(res.fee.amountCentavos)}.`,
-    });
-  }
-
-  async function handleToggleActive(target: FeeCategoryRecord) {
-    if (togglingId) return;
-    setActionError(null);
-    setTogglingId(target.id);
-    try {
-      const res = await updateFeeApi(target.id, { isActive: !target.isActive });
-      setActionError(null);
-      await refresh();
-      toast({
-        variant: "success",
-        title: res.fee.isActive ? "Fee category reactivated" : "Fee category deactivated",
-        description: `${res.fee.name} (${res.fee.academicPeriod}).`,
-      });
-    } catch (err) {
-      setActionError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Unable to update fee status. Please retry."
-      );
-    } finally {
-      setTogglingId(null);
+  async function handleUpdate(id: string, input: UpdateFeeFormInput) {
+    const target = fees.find((fee) => fee.id === id);
+    if (target) {
+      handleRequestUpdateConfirm(target, input);
     }
   }
 
@@ -516,7 +565,7 @@ export function FeesPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleToggleActive(fee)}
+                    onClick={() => handleRequestToggleActive(fee)}
                     disabled={isToggling}
                     className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                       fee.isActive
@@ -553,11 +602,14 @@ export function FeesPage() {
           hasPasswordConfirmation={
             modalState.mode === "create" ? hasValidCreateConfirmation : undefined
           }
-          externalError={modalState.mode === "create" ? createModalError : null}
+          externalError={modalExternalError}
           onRequirePasswordConfirm={
             modalState.mode === "create" ? handleRequirePasswordConfirm : undefined
           }
-          onClearExternalError={() => setCreateModalError(null)}
+          onRequestUpdateConfirm={
+            modalState.mode === "edit" ? handleRequestUpdateConfirm : undefined
+          }
+          onClearExternalError={() => setModalExternalError(null)}
           onClose={handleCloseModal}
           onCreate={handleCreate}
           onUpdate={handleUpdate}
@@ -568,6 +620,29 @@ export function FeesPage() {
         <PasswordConfirmModal
           officerUsername={officer?.username}
           isGuardrailRetry={passwordGate.reason === "submit-guardrail"}
+          description={
+            passwordGate.reason === "edit-fee"
+              ? `Enter your Finance Head password to save changes to ${passwordGate.fee.name} (${passwordGate.fee.academicPeriod}).`
+              : passwordGate.reason === "toggle-active"
+                ? passwordGate.fee.isActive
+                  ? `Enter your Finance Head password to deactivate ${passwordGate.fee.name} (${passwordGate.fee.academicPeriod}).`
+                  : `Enter your Finance Head password to reactivate ${passwordGate.fee.name} (${passwordGate.fee.academicPeriod}).`
+                : "Enter your Finance Head password to unlock Add Fee Category."
+          }
+          confirmLabel={
+            passwordGate.reason === "edit-fee"
+              ? "Verify & Save Changes"
+              : passwordGate.reason === "toggle-active"
+                ? passwordGate.fee.isActive
+                  ? "Verify & Deactivate"
+                  : "Verify & Reactivate"
+                : "Verify & Continue"
+          }
+          tone={
+            passwordGate.reason === "toggle-active" && passwordGate.fee.isActive
+              ? "rose"
+              : "emerald"
+          }
           onCancel={() => setPasswordGate(null)}
           onConfirmed={handlePasswordConfirmed}
         />
